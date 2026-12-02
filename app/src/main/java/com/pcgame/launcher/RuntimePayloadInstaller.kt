@@ -148,7 +148,7 @@ class RuntimePayloadInstaller(private val context: Context, private val layout: 
     }
 
     private fun verifyElf(file: File, expectedMachine: Int, message: String) {
-        if (!file.isFile) error("Payload tidak lengkap: ${file.relativeToOrSelf(file.parentFile ?: file)}")
+        if (!file.isFile) error("Payload ELF tidak ditemukan: ${file.name}")
         RandomAccessFile(file, "r").use { raf ->
             if (raf.length() < 20 || raf.readUnsignedByte() != 0x7f ||
                 raf.readUnsignedByte() != 0x45 || raf.readUnsignedByte() != 0x4c ||
