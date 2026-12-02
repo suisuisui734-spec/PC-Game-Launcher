@@ -13,8 +13,6 @@ permissions:
 
 jobs:
   build-box64:
-    # Native ARM64 Linux runner: Box64 DynaRec is compiled for AArch64,
-    # while the smoke-test guest is a static x86_64 ELF.
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
@@ -22,7 +20,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake git python3 zstd gcc-x86-64-linux-gnu
+          sudo apt-get install -y build-essential cmake git python3 zip gcc-x86-64-linux-gnu
 
       - name: Fetch pinned upstream Box64
         env:
@@ -49,24 +47,25 @@ jobs:
 
       - name: Build and execute x86_64 ELF smoke test
         run: |
-          mkdir -p box64-stage/usr/local/bin box64-stage/etc
+          mkdir -p box64-stage/usr/bin/box64-runtime
+          cp box64-stage/usr/bin/box64 box64-stage/usr/bin/box64-runtime/box64
           x86_64-linux-gnu-gcc -static -O2 runtime/box64/elf_smoke.c \
-            -o box64-stage/usr/local/bin/pcgame-elf-smoke
-          file box64-stage/usr/local/bin/pcgame-elf-smoke
-          readelf -h box64-stage/usr/local/bin/pcgame-elf-smoke | grep -E "Machine:.*Advanced Micro Devices X86-64"
-          cp runtime/box64/box64-mediatek.box64rc box64-stage/etc/box64.box64rc
-          box64-stage/usr/bin/box64 box64-stage/usr/local/bin/pcgame-elf-smoke | tee box64-smoke.log
+            -o box64-stage/usr/bin/box64-runtime/pcgame-elf-smoke
+          file box64-stage/usr/bin/box64-runtime/pcgame-elf-smoke
+          readelf -h box64-stage/usr/bin/box64-runtime/pcgame-elf-smoke | grep -E "Machine:.*Advanced Micro Devices X86-64"
+          cp runtime/box64/box64-mediatek.box64rc box64-stage/usr/bin/box64-runtime/box64-mediatek.box64rc
+          box64-stage/usr/bin/box64-runtime/box64 box64-stage/usr/bin/box64-runtime/pcgame-elf-smoke | tee box64-smoke.log
           grep -q "PCGAME_BOX64_X86_64_OK" box64-smoke.log
 
-      - name: Package Linux rootfs overlay
+      - name: Package Box64 component ZIP
         run: |
-          tar --zstd -cf pcgame-box64-arm64.tar.zst -C box64-stage .
-          sha256sum pcgame-box64-arm64.tar.zst | tee pcgame-box64-arm64.tar.zst.sha256
+          (cd box64-stage/usr/bin/box64-runtime && zip -9 -r "$GITHUB_WORKSPACE/pcgame-box64-arm64.zip" .)
+          sha256sum pcgame-box64-arm64.zip | tee pcgame-box64-arm64.zip.sha256
 
       - uses: actions/upload-artifact@v4
         with:
           name: pcgame-box64-arm64
           path: |
-            pcgame-box64-arm64.tar.zst
-            pcgame-box64-arm64.tar.zst.sha256
+            pcgame-box64-arm64.zip
+            pcgame-box64-arm64.zip.sha256
           if-no-files-found: error
