@@ -198,16 +198,26 @@ class RuntimePayloadInstaller(private val context: Context, private val layout: 
                     }
                     entry.isSymbolicLink -> {
                         val link = entry.linkName
-                        if (link.isEmpty() || link.startsWith("/") || link.startsWith("\\\\") ||
-                            link.contains('\\') || link.contains(':')) {
-                            error("Symlink absolut atau tidak aman ditolak: $name -> $link")
+                        if (link.isEmpty() || link.startsWith("\\\\") ||
+                            link.contains('\\\\') || link.contains(':')) {
+                            error("Target symlink tidak aman: $name -> $link")
                         }
-                        val resolved = File(out.parentFile, link)
-                        ensureInside(destination, resolved)
+                        // Absolute Linux symlinks belong to the guest rootfs.
+                        // Rewrite them relative to staging so they cannot target Android paths.
+                        val safeTarget = if (link.startsWith("/")) {
+                            val guestTarget = File(destination, link.removePrefix("/"))
+                            ensureInside(destination, guestTarget)
+                            out.parentFile.canonicalFile.toPath()
+                                .relativize(guestTarget.canonicalFile.toPath()).toString()
+                        } else {
+                            val resolved = File(out.parentFile, link)
+                            ensureInside(destination, resolved)
+                            link
+                        }
                         check(out.parentFile?.exists() == true || out.parentFile?.mkdirs() == true) {
                             "Gagal membuat direktori symlink."
                         }
-                        Os.symlink(link, out.absolutePath)
+                        Os.symlink(safeTarget, out.absolutePath)
                     }
                     entry.isLink -> {
                         val link = entry.linkName
