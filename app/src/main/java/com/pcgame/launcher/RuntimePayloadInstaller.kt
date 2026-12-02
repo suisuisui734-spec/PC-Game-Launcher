@@ -24,6 +24,7 @@ class RuntimePayloadInstaller(private val context: Context, private val layout: 
             "linux-rootfs" -> layout.rootfs
             "box64" -> File(layout.rootfs, "usr/bin/box64-runtime")
             "wine-11" -> File(layout.rootfs, "opt/wine")
+            "wine-smoke" -> layout.wineTests
             "dxvk", "vkd3d-proton", "wined3d" -> File(layout.runtimes, id)
             else -> return null
         }
@@ -44,7 +45,7 @@ class RuntimePayloadInstaller(private val context: Context, private val layout: 
                 return Result(false, "Pasang linux-rootfs terlebih dahulu sebelum ${target.id}.")
         }
         if (target.id == "linux-rootfs" && layout.rootfs.isDirectory) {
-            val hasBox64 = File(layout.rootfs, "usr/bin/box64").exists()
+            val hasBox64 = File(layout.rootfs, "usr/bin/box64-runtime/box64").exists()
             val hasWine = File(layout.rootfs, "opt/wine").exists()
             if (hasBox64 || hasWine)
                 return Result(false, "Rootfs berisi komponen Box64/Wine. Pemasangan ulang ditolak agar runtime tidak terhapus.")
