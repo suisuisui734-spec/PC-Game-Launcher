@@ -341,8 +341,15 @@ class MainActivity : Activity() {
         if (requestCode == GameLibrary.PICK_GAME_REQUEST) {
             val flags = data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
             try { contentResolver.takePersistableUriPermission(uri, flags) } catch (_: SecurityException) { }
-            library.remember(uri, uri.lastPathSegment ?: "Selected Windows executable")
-            output.text = "File dipilih: " + library.selectedName() + "\nFile belum diimpor ke direktori game."
+            output.text = "Menyalin executable ke penyimpanan internal..."
+            Thread {
+                try {
+                    val game = library.importGame(uri)
+                    runOnUiThread { output.text = "GAME BERHASIL DIIMPOR\n" + game.name + "\nID: " + game.id + "\nBuat prefix sebelum menjalankan." }
+                } catch (e: Exception) {
+                    runOnUiThread { output.text = "IMPORT GAGAL\n" + (e.message ?: "Kesalahan tidak diketahui") }
+                }
+            }.start()
         }
     }
 
@@ -396,7 +403,7 @@ class MainActivity : Activity() {
     }
 
     private fun refreshSelection() {
-        if (library.selectedUri() != null)
-            output.text = "Game tersimpan: " + library.selectedName() + "\nBelum diimpor atau dijalankan."
+        val game = library.selectedGame()
+        if (game != null) output.text = "Game terpilih: " + game.name + "\nGame sudah diimpor. Prefix perlu dibuat sebelum launch."
     }
 }
