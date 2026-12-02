@@ -37,7 +37,11 @@ class RuntimePayloadInstaller(private val context: Context, private val layout: 
     }
 
     @Synchronized
-    fun installZip(uri: Uri, component: String, expectedSha256: String): Result {
+    fun installZip(uri: Uri, component: String, expectedSha256: String): Result =
+        installArchive(uri, component, expectedSha256, "zip")
+
+    @Synchronized
+    fun installArchive(uri: Uri, component: String, expectedSha256: String, format: String): Result {
         val target = target(component) ?: return Result(false, "ID komponen tidak diizinkan.")
         if (!expectedSha256.matches(Regex("[0-9a-fA-F]{64}")))
             return Result(false, "SHA-256 harus berisi tepat 64 karakter heksadesimal.")
@@ -57,7 +61,7 @@ class RuntimePayloadInstaller(private val context: Context, private val layout: 
         }
 
         val stage = File(layout.staging, "install-${target.id}")
-        val archive = File(layout.staging, "${target.id}.upload.zip")
+        val archive = File(layout.staging, "${target.id}.upload.archive")
         val unpacked = File(stage, "payload")
         val backup = File(layout.staging, "${target.id}.backup")
         try {
