@@ -106,6 +106,16 @@ class MainActivity : Activity() {
                 }.start()
             }
         }
+        val winePeTest = Button(this).apply {
+            text = "Uji aplikasi Windows PE + DLL"
+            setOnClickListener {
+                output.text = "Menjalankan aplikasi uji Windows melalui Wine..."
+                Thread {
+                    val result = wineRuntime.checkWindowsPeSmoke()
+                    runOnUiThread { output.text = (if (result.ok) "WINDOWS PE BERHASIL" else "WINDOWS PE GAGAL") + "\n" + result.output }
+                }.start()
+            }
+        }
         val install = Button(this).apply {
             text = "Impor payload runtime ZIP"
             setOnClickListener {
@@ -138,7 +148,7 @@ class MainActivity : Activity() {
                 text = "PC GAME"; textSize = 24f; setPadding(4, 8, 4, 16)
             })
             addView(device); addView(components); addView(chain)
-            addView(install); addView(pick); addView(prefix); addView(linuxShell); addView(box64Smoke); addView(wineTest); addView(output)
+            addView(install); addView(pick); addView(prefix); addView(linuxShell); addView(box64Smoke); addView(wineTest); addView(winePeTest); addView(output)
         }
         setContentView(ScrollView(this).apply { addView(content) })
         refreshSelection()
