@@ -69,18 +69,18 @@ class LinuxRuntime(private val layout: RuntimeLayout) {
         val proot = File(layout.bin, "proot")
         val rootfs = layout.rootfs
         if (!proot.isFile || !proot.canExecute()) return Check(false, "PRoot ARM64 belum tersedia.")
-        if (!File(rootfs, "usr/bin/box64").isFile) return Check(false, "Box64 belum dipasang: /usr/bin/box64.")
-        if (!File(rootfs, "usr/local/bin/pcgame-elf-smoke").isFile) return Check(false, "ELF x86_64 smoke test belum dipasang.")
+        if (!File(rootfs, "usr/bin/box64-runtime/box64").isFile) return Check(false, "Box64 belum dipasang: /usr/bin/box64.")
+        if (!File(rootfs, "usr/bin/box64-runtime/pcgame-elf-smoke").isFile) return Check(false, "ELF x86_64 smoke test belum dipasang.")
         val command = listOf(proot.absolutePath, "-0", "-r", rootfs.absolutePath,
             "-b", "/dev", "-b", "/proc", "-w", "/root",
-            "/usr/bin/box64", "/usr/local/bin/pcgame-elf-smoke")
+            "/usr/bin/box64-runtime/box64", "/usr/bin/box64-runtime/pcgame-elf-smoke")
         return try {
             val process = ProcessBuilder(command).redirectErrorStream(true).apply {
                 environment()["PROOT_NO_SECCOMP"] = "1"
                 environment()["HOME"] = "/root"
                 environment()["BOX64_DYNAREC"] = "1"
                 environment()["BOX64_DYNACACHE"] = "1"
-                environment()["BOX64_RCFILE"] = "/etc/box64.box64rc"
+                environment()["BOX64_RCFILE"] = "/usr/bin/box64-runtime/box64-mediatek.box64rc"
             }.start()
             val output = StringBuilder()
             val reader = Thread {
