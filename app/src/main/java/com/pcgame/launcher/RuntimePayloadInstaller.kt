@@ -36,6 +36,20 @@ class RuntimePayloadInstaller(private val context: Context, private val layout: 
         if (!expectedSha256.matches(Regex("[0-9a-fA-F]{64}")))
             return Result(false, "SHA-256 harus berisi tepat 64 karakter heksadesimal.")
 
+        // The rootfs is the parent filesystem for Box64 and Wine. Never allow
+        // those payloads to be installed before it exists, and never replace
+        // an existing rootfs after dependent components have been installed.
+        if (target.id == "box64" || target.id == "wine-11") {
+            if (!layout.rootfs.isDirectory)
+                return Result(false, "Pasang linux-rootfs terlebih dahulu sebelum ${target.id}.")
+        }
+        if (target.id == "linux-rootfs" && layout.rootfs.isDirectory) {
+            val hasBox64 = File(layout.rootfs, "usr/bin/box64").exists()
+            val hasWine = File(layout.rootfs, "opt/wine").exists()
+            if (hasBox64 || hasWine)
+                return Result(false, "Rootfs berisi komponen Box64/Wine. Pemasangan ulang ditolak agar runtime tidak terhapus.")
+        }
+
         val stage = File(layout.staging, "install-${target.id}")
         val archive = File(layout.staging, "${target.id}.upload.zip")
         val unpacked = File(stage, "payload")
