@@ -26,9 +26,10 @@ Java_com_pcgame_launcher_MainActivity_nativeRuntimeReport(JNIEnv* env,jobject,js
  const bool wine=exists(root+"/rootfs/opt/wine/bin/wine");
  const bool box64=exists(root+"/rootfs/usr/bin/box64");
  const bool dxvk=exists(root+"/runtimes/dxvk/x64/d3d11.dll")&&exists(root+"/runtimes/dxvk/x64/dxgi.dll");
+ const bool wined3d=exists(root+"/runtimes/wined3d/opengl32.dll")||exists(root+"/rootfs/opt/wine/lib/wine/opengl32.dll");
  const bool vkd3d=exists(root+"/runtimes/vkd3d-proton/x64/d3d12.dll");
  const auto device=pcgame::inspect_android_device();
- const pcgame::GraphicsCapabilities caps{device.vulkan_available,dxvk,vkd3d,false};
+ const pcgame::GraphicsCapabilities caps{device.vulkan_available,dxvk,vkd3d,wined3d};
  const auto d3d11=pcgame::select_graphics_backend(pcgame::GraphicsApi::Direct3D11,caps);
  const std::string s="Runtime payload inventory\nPRoot: "+state(proot)+
   "\nWine 11: "+state(wine)+"\nBox64: "+state(box64)+"\nDXVK: "+state(dxvk)+
