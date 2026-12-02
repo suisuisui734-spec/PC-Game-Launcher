@@ -92,9 +92,9 @@ jobs:
           echo "7d4886c519b743afcdb30a0b796038c7bf58ecd3447e9edb517062ba3ca15de8  proot.zip" | sha256sum -c -
           unzip -q proot.zip
           cd proot-5.1.107.104
-          export CPPFLAGS="-D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -I. -Isrc -I$GITHUB_WORKSPACE/talloc-prefix/include -DARG_MAX=131072 -DVERSION=\\\"5.1.107.104\\\""
-          export LDFLAGS="-L$GITHUB_WORKSPACE/talloc-prefix/lib -Wl,-Bstatic -ltalloc -Wl,-Bdynamic"
-          make -C src -j2 CC="$CC" LD="$CC" STRIP="$STRIP"
+          make -C src -j2 CC="$CC" LD="$CC" STRIP="$STRIP" \
+            CPPFLAGS="-D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -I. -Isrc -I$GITHUB_WORKSPACE/talloc-prefix/include -DARG_MAX=131072 -DVERSION=\\\"5.1.107.104\\\"" \
+            LDFLAGS="-L$GITHUB_WORKSPACE/talloc-prefix/lib -Wl,-Bstatic -ltalloc -Wl,-Bdynamic -Wl,-z,noexecstack"
           mkdir -p "$GITHUB_WORKSPACE/out-proot"
           cp src/proot "$GITHUB_WORKSPACE/out-proot/proot"
           chmod 755 "$GITHUB_WORKSPACE/out-proot/proot"
