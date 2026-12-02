@@ -116,7 +116,7 @@ jobs:
           chmod 755 "$GITHUB_WORKSPACE/out-proot/proot"
           file "$GITHUB_WORKSPACE/out-proot/proot"
           readelf -h "$GITHUB_WORKSPACE/out-proot/proot" | grep -E "Machine:.*AArch64"
-          tar --zstd -cf "$GITHUB_WORKSPACE/proot-arm64-android.tar.zst" -C "$GITHUB_WORKSPACE/out-proot" proot
+          tar --zstd -cf "$GITHUB_WORKSPACE/proot-arm64-android.tar.zst" -C "$GITHUB_WORKSPACE/out-proot" proot libtalloc.so
           sha256sum "$GITHUB_WORKSPACE/proot-arm64-android.tar.zst" > "$GITHUB_WORKSPACE/proot-arm64-android.tar.zst.sha256"
       - uses: actions/upload-artifact@v4
         with:
