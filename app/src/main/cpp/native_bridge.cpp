@@ -1,12 +1,22 @@
 #include <jni.h>
 #include <string>
 #include <sys/stat.h>
+#include <deque>
+#include <mutex>
+#include <chrono>
+#include <algorithm>
 #include "pcgame/device_inspector.hpp"
 #include "pcgame/graphics_selector.hpp"
 #include "pcgame/runtime_chain.hpp"
 namespace {
 bool exists(const std::string& path) { struct stat st{}; return stat(path.c_str(),&st)==0; }
 std::string state(bool value) { return value ? "PATH FOUND (not validated)" : "NOT INSTALLED"; }
+struct InputEvent { int type; int code; float value; float x; float y; long long timestamp_ns; };
+std::mutex input_mutex;
+std::deque<InputEvent> input_queue;
+unsigned long long input_accepted = 0;
+unsigned long long input_dropped = 0;
+constexpr size_t kInputQueueLimit = 512;
 }
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_pcgame_launcher_MainActivity_nativeDeviceReport(JNIEnv* env,jobject) {
@@ -64,4 +74,37 @@ Java_com_pcgame_launcher_MainActivity_nativeRuntimeChainReport(JNIEnv* env,jobje
   "\nPrefix: "+root+"/prefixes/default\nGame: "+root+"/games/game.exe";
  s+="\n\nPreflight only; this button does not start a game.";
  return env->NewStringUTF(s.c_str());
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_pcgame_launcher_MainActivity_nativeSubmitInput(JNIEnv*,jobject,jint type,jint code,jfloat value,jfloat x,jfloat y) {
+ const auto now=std::chrono::steady_clock::now().time_since_epoch();
+ const auto ns=std::chrono::duration_cast<std::chrono::nanoseconds>(now).count();
+ std::lock_guard<std::mutex> lock(input_mutex);
+ if(input_queue.size()>=kInputQueueLimit) { input_queue.pop_front(); ++input_dropped; }
+ input_queue.push_back({type,code,value,x,y,static_cast<long long>(ns)});
+ ++input_accepted;
+}
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_pcgame_launcher_MainActivity_nativeInputReport(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(input_mutex);
+ const std::string s="Android input bridge\nQueued events: "+std::to_string(input_queue.size())+
+  "\nAccepted events: "+std::to_string(input_accepted)+
+  "\nDropped oldest events: "+std::to_string(input_dropped)+
+  "\nQueue limit: "+std::to_string(kInputQueueLimit)+
+  "\nTimestamp: monotonic nanoseconds"+
+  "\nStatus: host queue only; not yet connected to Wine/SDL/X11.";
+ return env->NewStringUTF(s.c_str());
+}
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_pcgame_launcher_MainActivity_nativeDrainInput(JNIEnv* env,jobject,jint maximum) {
+ std::lock_guard<std::mutex> lock(input_mutex);
+ const int count=std::max(0,std::min(maximum,static_cast<int>(input_queue.size())));
+ std::string result;
+ for(int i=0;i<count;++i) {
+  const auto e=input_queue.front(); input_queue.pop_front();
+  result+=std::to_string(e.type)+"\t"+std::to_string(e.code)+"\t"+
+   std::to_string(e.value)+"\t"+std::to_string(e.x)+"\t"+
+   std::to_string(e.y)+"\t"+std::to_string(e.timestamp_ns)+"\n";
+ }
+ return env->NewStringUTF(result.c_str());
 }
