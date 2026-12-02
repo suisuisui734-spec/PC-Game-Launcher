@@ -199,7 +199,7 @@ class RuntimePayloadInstaller(private val context: Context, private val layout: 
                     entry.isSymbolicLink -> {
                         val link = entry.linkName
                         if (link.isEmpty() || link.startsWith("/") || link.startsWith("\\\\") ||
-                            link.contains('\\\\') || link.contains(':')) {
+                            link.contains('\\') || link.contains(':')) {
                             error("Symlink absolut atau tidak aman ditolak: $name -> $link")
                         }
                         val resolved = File(out.parentFile, link)
