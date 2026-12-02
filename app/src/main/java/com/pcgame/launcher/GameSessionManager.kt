@@ -17,13 +17,23 @@ class GameSessionManager(private val layout: RuntimeLayout) {
         if (!game.executable.isFile) return LaunchResult(false, "Executable game tidak ditemukan.")
         val prefix = File(layout.prefixes, game.id)
         if (!File(prefix, "system.reg").isFile) return LaunchResult(false, "Prefix game belum dibuat.")
-        val guestGame = "/pcgame-games/" + game.id + "/game.exe"
+        val gameRoot = File(layout.games, game.id)
+        val executableRelative = try {
+            game.executable.canonicalFile.relativeTo(gameRoot.canonicalFile).invariantSeparatorsPath
+        } catch (_: Exception) {
+            return LaunchResult(false, "Executable berada di luar folder game.")
+        }
+        if (executableRelative.startsWith("../") || executableRelative == "..") {
+            return LaunchResult(false, "Path executable game tidak valid.")
+        }
+        val guestGame = "/pcgame-games/" + game.id + "/" + executableRelative
+        val guestWorkingDirectory = guestGame.substringBeforeLast("/", "/pcgame-games/" + game.id)
         val command = listOf(
             proot.absolutePath, "-0", "-r", layout.rootfs.absolutePath,
             "-b", "/dev", "-b", "/proc",
             "-b", prefix.absolutePath + ":/pcgame-prefix",
             "-b", layout.games.absolutePath + ":/pcgame-games",
-            "-w", "/root",
+            "-w", guestWorkingDirectory,
             "/usr/bin/box64-runtime/box64", "/opt/wine/bin/wine64",
             "explorer", "/desktop=PCGame," + profile.width + "x" + profile.height, guestGame
         )
