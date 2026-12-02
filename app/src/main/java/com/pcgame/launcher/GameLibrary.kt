@@ -103,7 +103,7 @@ class GameLibrary(private val context: Context) {
                 val childId = cursor.getString(idColumn)
                 val rawName = cursor.getString(nameColumn) ?: "unnamed"
                 val safeName = rawName.replace("/", "_").replace("\\\\", "_")
-                    .filter { it >= ' ' && it != '\\u0000' }
+                    .filter { it >= ' ' && it.code != 0 }
                     .ifBlank { "unnamed" }
                 val childMime = cursor.getString(mimeColumn)
                 val childUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
