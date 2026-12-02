@@ -45,7 +45,8 @@ class WineRuntime(private val layout: RuntimeLayout) {
                 environment()["WINEPREFIX"] = "/pcgame-prefix"
                 environment()["WINEARCH"] = "win64"
                 environment()["WINEDEBUG"] = "-all"
-                environment()["BOX64_LD_LIBRARY_PATH"] = "/opt/wine/lib/box64:/opt/wine/lib/wine/x86_64-unix:/opt/wine/lib64"\n                environment()["BOX64_DYNAREC"] = "1"
+                environment()["BOX64_LD_LIBRARY_PATH"] = "/opt/wine/lib/box64:/opt/wine/lib/wine/x86_64-unix:/opt/wine/lib64"
+                environment()["BOX64_DYNAREC"] = "1"
                 environment()["BOX64_DYNACACHE"] = "1"
                 environment()["BOX64_RCFILE"] = "/usr/bin/box64-runtime/box64-mediatek.box64rc"
             }.start()
