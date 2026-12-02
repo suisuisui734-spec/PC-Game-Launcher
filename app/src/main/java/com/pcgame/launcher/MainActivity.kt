@@ -21,6 +21,7 @@ class MainActivity : Activity() {
     private lateinit var runtime: RuntimeLayout
     private lateinit var installer: RuntimePayloadInstaller
     private lateinit var linuxRuntime: LinuxRuntime
+    private lateinit var wineRuntime: WineRuntime
 
     companion object {
         init { System.loadLibrary("pcgame") }
@@ -33,6 +34,7 @@ class MainActivity : Activity() {
         library = GameLibrary(this)
         installer = RuntimePayloadInstaller(this, runtime)
         linuxRuntime = LinuxRuntime(runtime)
+        wineRuntime = WineRuntime(runtime)
         val status = try {
             runtime.prepare()
             "Direktori PRoot, Linux rootfs, runtime, prefix, game, cache dan staging siap."
@@ -81,6 +83,29 @@ class MainActivity : Activity() {
                 }.start()
             }
         }
+        val wineTest = Button(this).apply {
+            text = "Uji Wine 11 + Prefix + DLL"
+            setOnClickListener {
+                output.text = "Memeriksa Wine 11 melalui Box64..."
+                Thread {
+                    val version = wineRuntime.checkVersion()
+                    if (!version.ok) {
+                        runOnUiThread { output.text = "WINE VERSION GAGAL\n${version.output}" }
+                    } else {
+                        val prefixResult = wineRuntime.initializePrefix()
+                        if (!prefixResult.ok) {
+                            runOnUiThread { output.text = "WINE PREFIX GAGAL\n${version.output}\n${prefixResult.output}" }
+                        } else {
+                            val dllResult = wineRuntime.checkWindowsBaseAndDlls()
+                            runOnUiThread {
+                                output.text = (if (dllResult.ok) "WINE 11 + PREFIX + DLL BERHASIL" else "WINE DLL TEST GAGAL") +
+                                    "\n" + version.output + "\n" + prefixResult.output + "\n" + dllResult.output
+                            }
+                        }
+                    }
+                }.start()
+            }
+        }
         val install = Button(this).apply {
             text = "Impor payload runtime ZIP"
             setOnClickListener {
@@ -113,7 +138,7 @@ class MainActivity : Activity() {
                 text = "PC GAME"; textSize = 24f; setPadding(4, 8, 4, 16)
             })
             addView(device); addView(components); addView(chain)
-            addView(install); addView(pick); addView(prefix); addView(linuxShell); addView(box64Smoke); addView(output)
+            addView(install); addView(pick); addView(prefix); addView(linuxShell); addView(box64Smoke); addView(wineTest); addView(output)
         }
         setContentView(ScrollView(this).apply { addView(content) })
         refreshSelection()
