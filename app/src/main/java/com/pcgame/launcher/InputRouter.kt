@@ -20,7 +20,7 @@ class InputRouter(private val submit: (Int, Int, Float, Float, Float) -> Unit) {
     }
 
     fun key(event: KeyEvent): Boolean {
-        val isGamepad = event.isGamepadButton || event.source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD
+        val isGamepad = KeyEvent.isGamepadButton(event.keyCode) || event.source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD
         val type = if (event.action == KeyEvent.ACTION_UP) KEY_UP else KEY_DOWN
         submit(type, event.keyCode, if (event.action == KeyEvent.ACTION_UP) 0f else 1f,
             event.repeatCount.toFloat(), if (isGamepad) 1f else 0f)
