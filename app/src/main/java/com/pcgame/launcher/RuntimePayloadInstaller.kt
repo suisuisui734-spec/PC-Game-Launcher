@@ -163,7 +163,7 @@ class RuntimePayloadInstaller(private val context: Context, private val layout: 
     }
 
     companion object {
-        private val EXECUTABLE_NAMES = setOf("proot", "box64", "wine", "wine64", "wine-preloader", "wineserver")
+        private val EXECUTABLE_NAMES = setOf("proot", "box64", "pcgame-elf-smoke", "wine", "wine64", "wine-preloader", "wineserver")
         private const val MAX_ARCHIVE_BYTES = 2L * 1024 * 1024 * 1024
         private const val MAX_EXPANDED_BYTES = 4L * 1024 * 1024 * 1024
         private const val MAX_FILE_BYTES = 1024L * 1024 * 1024
