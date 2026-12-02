@@ -31,7 +31,7 @@ class GameLibrary(private val context: Context) {
             input.use { source -> exe.outputStream().use { target -> source.copyTo(target) } }
             check(exe.isFile && exe.length() > 0L) { "File game kosong atau gagal disalin." }
             File(dir, "game.name").writeText(displayName)
-            File(dir, "game.executable-source").writeText(displayName)
+            File(dir, "game.executable-source").writeText("game.exe")
             prefs.edit().putString("selected_game_id", id).apply()
             return GameEntry(id, displayName, exe)
         } catch (e: Exception) {
@@ -138,11 +138,18 @@ class GameLibrary(private val context: Context) {
     fun games(): List<GameEntry> {
         if (!gamesRoot.isDirectory) return emptyList()
         return gamesRoot.listFiles()?.filter { it.isDirectory }?.mapNotNull { dir ->
-            val exe = File(dir, "game.exe")
-            if (!exe.isFile) null else GameEntry(
+            val launcherExe = File(dir, "game.exe")
+            val sourcePath = File(dir, "game.executable-source")
+                .takeIf { it.isFile }?.readText()?.trim()?.takeIf { it.isNotEmpty() } ?: "game.exe"
+            val sourceExe = File(dir, sourcePath)
+            val safeExe = try {
+                sourceExe.canonicalPath.startsWith(dir.canonicalPath + File.separator) &&
+                    sourceExe.isFile
+            } catch (_: Exception) { false }
+            if (!launcherExe.isFile || !safeExe) null else GameEntry(
                 dir.name,
                 File(dir, "game.name").takeIf { it.isFile }?.readText()?.trim()?.ifEmpty { "Windows game" } ?: "Windows game",
-                exe
+                sourceExe
             )
         }?.sortedBy { it.name.lowercase() } ?: emptyList()
     }
