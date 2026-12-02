@@ -1,12 +1,61 @@
 {
   "schema_version": 1,
   "host_abi": "arm64-v8a",
+  "manifest_generated_by": "Build PC Game runtime payloads workflow",
   "components": [
-    {"id":"proot","version":"PINNED_ANDROID_BUILD_REQUIRED","install_dir":"bin","entrypoint":"proot","target":"android-arm64","archive":"tar.xz","sha256":"REPLACE_WITH_VERIFIED_SHA256","source":"REPLACE_WITH_TRUSTED_RELEASE_URL"},
-    {"id":"linux-rootfs","version":"PINNED_ROOTFS_REQUIRED","install_dir":"rootfs","entrypoint":"lib/ld-linux-aarch64.so.1","target":"linux-arm64-glibc","archive":"tar.zst","sha256":"REPLACE_WITH_VERIFIED_SHA256","source":"REPLACE_WITH_TRUSTED_ROOTFS_URL"},
-    {"id":"box64","version":"PINNED_VERSION_REQUIRED","install_dir":"rootfs/usr/bin","entrypoint":"box64","target":"linux-arm64-glibc","archive":"tar.zst","sha256":"REPLACE_WITH_VERIFIED_SHA256","source":"REPLACE_WITH_TRUSTED_RELEASE_URL"},
-    {"id":"wine-11","version":"11","install_dir":"rootfs/opt/wine","entrypoint":"bin/wine","target":"linux-arm64-glibc","archive":"tar.zst","sha256":"REPLACE_WITH_VERIFIED_SHA256","source":"REPLACE_WITH_OFFICIAL_RELEASE_URL"},
-    {"id":"dxvk","version":"PINNED_VERSION_REQUIRED","install_dir":"runtimes/dxvk","entrypoint":"x64/d3d11.dll","target":"windows-x64-payload","archive":"tar.gz","sha256":"REPLACE_WITH_VERIFIED_SHA256","source":"REPLACE_WITH_OFFICIAL_RELEASE_URL"},
-    {"id":"vkd3d-proton","version":"PINNED_VERSION_REQUIRED","install_dir":"runtimes/vkd3d-proton","entrypoint":"x64/d3d12.dll","target":"windows-x64-payload","archive":"tar.gz","sha256":"REPLACE_WITH_VERIFIED_SHA256","source":"REPLACE_WITH_OFFICIAL_RELEASE_URL"}
+    {
+      "id": "proot",
+      "version": "5.1.107.104",
+      "install_dir": "bin",
+      "entrypoint": "proot",
+      "target": "android-arm64",
+      "archive": "tar.zst",
+      "artifact": "proot-arm64-android.tar.zst"
+    },
+    {
+      "id": "linux-rootfs",
+      "version": "Ubuntu 24.04 Noble minimal ARM64",
+      "install_dir": "rootfs",
+      "entrypoint": "bin/sh",
+      "target": "linux-arm64-glibc",
+      "archive": "tar.zst",
+      "artifact": "linux-rootfs-arm64.tar.zst"
+    },
+    {
+      "id": "box64",
+      "version": "0.4.4",
+      "install_dir": "rootfs/usr/bin/box64-runtime",
+      "entrypoint": "box64",
+      "target": "linux-arm64-glibc-dynarec",
+      "archive": "tar.zst",
+      "artifact": "box64-arm64.tar.zst"
+    },
+    {
+      "id": "wine-11",
+      "version": "11.0",
+      "install_dir": "rootfs/opt/wine",
+      "entrypoint": "bin/wine",
+      "target": "linux-x86_64-through-box64",
+      "archive": "tar.zst",
+      "artifact": "wine-11-x86_64.tar.zst"
+    },
+    {
+      "id": "dxvk",
+      "version": "3.2",
+      "install_dir": "runtimes/dxvk",
+      "entrypoint": "x64/d3d11.dll",
+      "target": "windows-x64-dll",
+      "archive": "tar.zst",
+      "artifact": "dxvk-3.2.tar.zst"
+    },
+    {
+      "id": "vkd3d-proton",
+      "version": "3.1",
+      "install_dir": "runtimes/vkd3d-proton",
+      "entrypoint": "x64/d3d12.dll",
+      "target": "windows-x64-dll",
+      "archive": "tar.zst",
+      "artifact": "vkd3d-proton-3.1.tar.zst"
+    }
   ]
 }
