@@ -1,0 +1,10 @@
+# Conservative baseline for MediaTek ARM64 devices.
+# This is a compatibility-first starting profile, not a guaranteed FPS boost.
+# Tune per game only after collecting frame-time, crash and thermal data.
+
+[default]
+BOX64_DYNAREC=1
+BOX64_DYNACACHE=1
+BOX64_DYNACACHE_FOLDER=/root/.cache/box64
+BOX64_DYNAREC_BIGBLOCK=0
+BOX64_DYNAREC_SAFEFLAGS=1
