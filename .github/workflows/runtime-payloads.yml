@@ -1,0 +1,303 @@
+name: Build PC Game runtime payloads
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - ".github/workflows/runtime-payloads.yml"
+      - "runtime/**"
+      - "scripts/runtime/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pcgame-runtime-payloads-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-proot-android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v3
+      - name: Install Android NDK and build tools
+        run: |
+          sdkmanager --install "ndk;27.2.12479018"
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang llvm curl unzip zstd python3
+      - name: Build Termux-patched PRoot for Android ARM64
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NDK="$ANDROID_SDK_ROOT/ndk/27.2.12479018"
+          export TOOLCHAIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CC="$TOOLCHAIN/aarch64-linux-android26-clang"
+          export AR="$TOOLCHAIN/llvm-ar"
+          export RANLIB="$TOOLCHAIN/llvm-ranlib"
+          export STRIP="$TOOLCHAIN/llvm-strip"
+
+          curl -fL --retry 3 -o talloc.tar.gz https://www.samba.org/ftp/talloc/talloc-2.5.0.tar.gz
+          echo "912afa237510ae542a7733998eb18a12bcda35ab6729c8e2ddb43e8d0ebab007  talloc.tar.gz" | sha256sum -c -
+          tar -xzf talloc.tar.gz
+          cd talloc-2.5.0
+          cat > cross-answers.txt <<'ANSWERS'
+          Checking uname sysname type: "Linux"
+          Checking uname machine type: "dontcare"
+          Checking uname release type: "dontcare"
+          Checking uname version type: "dontcare"
+          Checking simple C program: OK
+          building library support: OK
+          Checking for large file support: OK
+          Checking for -D_FILE_OFFSET_BITS=64: OK
+          Checking for WORDS_BIGENDIAN: OK
+          Checking C99 vsnprintf: OK
+          Checking for HAVE_SECURE_MKSTEMP: OK
+          rpath library support: OK
+          -Wl,--version-script support: FAIL
+          Checking correct behavior of strtoll: OK
+          Checking correct behavior of strptime: OK
+          Checking for HAVE_IFACE_GETIFADDRS: OK
+          Checking for HAVE_IFACE_IFCONF: OK
+          Checking for HAVE_IFACE_IFREQ: OK
+          Checking getconf LFS_CFLAGS: OK
+          Checking for large file support without additional flags: OK
+          Checking for working strptime: OK
+          Checking for HAVE_SHARED_MMAP: OK
+          Checking for HAVE_MREMAP: OK
+          Checking for HAVE_INCOHERENT_MMAP: OK
+          Checking getconf large file support flags work: OK
+          ANSWERS
+          export CFLAGS="-O2 -fPIC"
+          export LDFLAGS=""
+          ./configure --prefix="$GITHUB_WORKSPACE/talloc-prefix" --disable-rpath --disable-python --cross-compile --cross-answers=cross-answers.txt
+          make -j2
+          mkdir -p "$GITHUB_WORKSPACE/talloc-prefix/lib" "$GITHUB_WORKSPACE/talloc-prefix/include"
+          cd bin/default
+          "$AR" rcs libtalloc.a talloc*.o
+          cp libtalloc.a "$GITHUB_WORKSPACE/talloc-prefix/lib/"
+          cp "$GITHUB_WORKSPACE/talloc-2.5.0/talloc.h" "$GITHUB_WORKSPACE/talloc-prefix/include/"
+
+          cd "$GITHUB_WORKSPACE"
+          curl -fL --retry 3 -o proot.zip https://github.com/termux/proot/archive/refs/tags/v5.1.107.104.zip
+          echo "7d4886c519b743afcdb30a0b796038c7bf58ecd3447e9edb517062ba3ca15de8  proot.zip" | sha256sum -c -
+          unzip -q proot.zip
+          cd proot-5.1.107.104
+          export CPPFLAGS="-D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -I. -Isrc -I$GITHUB_WORKSPACE/talloc-prefix/include -DARG_MAX=131072 -DVERSION=\\\"5.1.107.104\\\""
+          export LDFLAGS="-L$GITHUB_WORKSPACE/talloc-prefix/lib -Wl,-Bstatic -ltalloc -Wl,-Bdynamic"
+          make -C src -j2 CC="$CC" LD="$CC" STRIP="$STRIP"
+          mkdir -p "$GITHUB_WORKSPACE/out-proot"
+          cp src/proot "$GITHUB_WORKSPACE/out-proot/proot"
+          chmod 755 "$GITHUB_WORKSPACE/out-proot/proot"
+          file "$GITHUB_WORKSPACE/out-proot/proot"
+          readelf -h "$GITHUB_WORKSPACE/out-proot/proot" | grep -E "Machine:.*AArch64"
+          tar --zstd -cf "$GITHUB_WORKSPACE/proot-arm64-android.tar.zst" -C "$GITHUB_WORKSPACE/out-proot" .
+          sha256sum "$GITHUB_WORKSPACE/proot-arm64-android.tar.zst" > "$GITHUB_WORKSPACE/proot-arm64-android.tar.zst.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pcgame-proot-arm64
+          path: |
+            proot-arm64-android.tar.zst
+            proot-arm64-android.tar.zst.sha256
+          if-no-files-found: error
+
+  build-linux-arm64:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install rootfs and Box64 build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y debootstrap zstd build-essential cmake git python3 gcc-x86-64-linux-gnu
+      - name: Build minimal Ubuntu 24.04 ARM64 rootfs
+        run: |
+          set -euo pipefail
+          sudo debootstrap --arch=arm64 --variant=minbase noble rootfs http://ports.ubuntu.com/ubuntu-ports
+          sudo cp /etc/resolv.conf rootfs/etc/resolv.conf
+          sudo chroot rootfs /bin/bash -lc '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update
+            apt-get install -y --no-install-recommends               ca-certificates locales tzdata bash coreutils dash findutils grep sed tar xz-utils zstd               libc6 libgcc-s1 libstdc++6 libzstd1               libx11-6 libxext6 libxrender1 libxrandr2 libxcursor1 libxi6 libxinerama1               libxfixes3 libxcomposite1 libxdamage1 libxss1 libxkbcommon0               libasound2t64 libpulse0 libdbus-1-3 libfontconfig1 libfreetype6               libvulkan1 libgl1 libwayland-client0 libwayland-egl1 libxkbcommon-x11-0
+            apt-get clean
+            rm -rf /var/lib/apt/lists/*
+          '
+          sudo mkdir -p rootfs/root rootfs/tmp
+          sudo chmod 755 rootfs/root
+          sudo chmod 1777 rootfs/tmp
+          sudo tar --zstd -cf linux-rootfs-arm64.tar.zst -C rootfs .
+          sha256sum linux-rootfs-arm64.tar.zst > linux-rootfs-arm64.tar.zst.sha256
+      - name: Build Box64 ARM64 DynaRec and run x86_64 smoke test
+        env:
+          BOX64_COMMIT: 2f130fab1d6e1a4ee8a71dc60cfdfcc839ad192a
+        run: |
+          set -euo pipefail
+          git clone https://github.com/ptitSeb/box64.git box64-src
+          git -C box64-src checkout "$BOX64_COMMIT"
+          test "$(git -C box64-src rev-parse HEAD)" = "$BOX64_COMMIT"
+          cmake -S box64-src -B box64-build             -DARM64=1 -DARM_DYNAREC=ON -DCMAKE_BUILD_TYPE=Release             -DCMAKE_INSTALL_PREFIX=/usr -DNO_LIB_INSTALL=ON -DNO_CONF_INSTALL=ON
+          cmake --build box64-build --parallel 2
+          DESTDIR="$PWD/box64-stage" cmake --install box64-build
+          mkdir -p box64-stage/usr/bin/box64-runtime
+          cp box64-stage/usr/bin/box64 box64-stage/usr/bin/box64-runtime/box64
+          cp runtime/box64/box64-mediatek.box64rc box64-stage/usr/bin/box64-runtime/
+          x86_64-linux-gnu-gcc -static -O2 runtime/box64/elf_smoke.c             -o box64-stage/usr/bin/box64-runtime/pcgame-elf-smoke
+          file box64-stage/usr/bin/box64-runtime/box64
+          readelf -h box64-stage/usr/bin/box64-runtime/box64 | grep -E "Machine:.*AArch64"
+          readelf -h box64-stage/usr/bin/box64-runtime/pcgame-elf-smoke | grep -E "Machine:.*Advanced Micro Devices X86-64"
+          box64-stage/usr/bin/box64-runtime/box64 box64-stage/usr/bin/box64-runtime/pcgame-elf-smoke | tee box64-smoke.log
+          grep -q "PCGAME_BOX64_X86_64_OK" box64-smoke.log
+          tar --zstd -cf box64-arm64.tar.zst -C box64-stage/usr/bin/box64-runtime .
+          sha256sum box64-arm64.tar.zst > box64-arm64.tar.zst.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pcgame-linux-arm64
+          path: |
+            linux-rootfs-arm64.tar.zst
+            linux-rootfs-arm64.tar.zst.sha256
+            box64-arm64.tar.zst
+            box64-arm64.tar.zst.sha256
+          if-no-files-found: error
+
+  build-wine11:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Wine build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential gcc-mingw-w64 g++-mingw-w64             bison flex gettext pkg-config python3 perl pax-utils file curl xz-utils zstd             libasound2-dev libdbus-1-dev libfontconfig1-dev libfreetype-dev libgnutls28-dev             libjpeg-dev libpng-dev libtiff-dev libxml2-dev libxslt1-dev libunwind-dev             libx11-dev libxcomposite-dev libxcursor-dev libxdamage-dev libxext-dev             libxfixes-dev libxi-dev libxinerama-dev libxrandr-dev libxrender-dev libxss-dev             libxkbcommon-dev libxkbcommon-x11-dev libxshmfence-dev libxxf86vm-dev             libpulse-dev libvulkan-dev libwayland-dev libpcap-dev libldap2-dev libkrb5-dev             libcups2-dev libopenal-dev libosmesa6-dev libgl-dev libudev-dev
+      - name: Build official Wine 11.0 source for x86_64 Box64
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 -o wine-11.0.tar.xz https://dl.winehq.org/wine/source/11.0/wine-11.0.tar.xz
+          mkdir wine-src
+          tar -xf wine-11.0.tar.xz -C wine-src --strip-components=1
+          mkdir wine-build
+          cd wine-build
+          ../wine-src/configure --prefix=/opt/wine --enable-archs=i386,x86_64
+          make -j2
+          make install DESTDIR="$GITHUB_WORKSPACE/wine-stage"
+          cd "$GITHUB_WORKSPACE"
+          WINE_ROOT="$GITHUB_WORKSPACE/wine-stage/opt/wine"
+          test -x "$WINE_ROOT/bin/wine"
+          ln -sf wine "$WINE_ROOT/bin/wine64"
+          mkdir -p "$WINE_ROOT/lib/box64"
+          find "$WINE_ROOT" -type f -print0 | while IFS= read -r -d '' elf; do
+            if file -b "$elf" | grep -q "ELF 64-bit.*x86-64"; then
+              lddtree -l "$elf" 2>/dev/null || true
+            fi
+          done | grep '^/' | sort -u > wine-dependencies.txt
+          while IFS= read -r dep; do
+            if [ -f "$dep" ]; then
+              cp -L "$dep" "$WINE_ROOT/lib/box64/$(basename "$dep")"
+            fi
+          done < wine-dependencies.txt
+          test -f "$WINE_ROOT/lib/box64/ld-linux-x86-64.so.2"
+          WINEPREFIX="$GITHUB_WORKSPACE/wine-prefix-test" WINEDEBUG=-all "$WINE_ROOT/bin/wine" --version
+          tar --zstd -cf wine-11-x86_64.tar.zst -C "$WINE_ROOT" .
+          sha256sum wine-11-x86_64.tar.zst > wine-11-x86_64.tar.zst.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pcgame-wine11
+          path: |
+            wine-11-x86_64.tar.zst
+            wine-11-x86_64.tar.zst.sha256
+          if-no-files-found: error
+
+  build-graphics:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install archive tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl zstd tar file
+      - name: Fetch and verify official DXVK and VKD3D-Proton releases
+        run: |
+          set -euo pipefail
+          mkdir -p dxvk-src vkd3d-src graphics-stage/dxvk graphics-stage/vkd3d-proton
+          curl -fL --retry 3 -o dxvk-3.2.tar.gz https://github.com/doitsujin/dxvk/releases/download/v3.2/dxvk-3.2.tar.gz
+          echo "17449ed21602377971289eb2984750699825ac1bac3bbfa2426b2bba0f355692  dxvk-3.2.tar.gz" | sha256sum -c -
+          tar -xzf dxvk-3.2.tar.gz -C dxvk-src
+          DXVK_X64="$(find dxvk-src -type f -path '*/x64/d3d11.dll' -printf '%h\n' | head -n1)"
+          test -n "$DXVK_X64"
+          cp -a "$DXVK_X64" graphics-stage/dxvk/x64
+          DXVK_X32="$(find dxvk-src -type f -path '*/x32/d3d11.dll' -printf '%h\n' | head -n1 || true)"
+          if [ -n "$DXVK_X32" ]; then cp -a "$DXVK_X32" graphics-stage/dxvk/x32; fi
+          test -f graphics-stage/dxvk/x64/d3d11.dll
+          test -f graphics-stage/dxvk/x64/dxgi.dll
+
+          curl -fL --retry 3 -o vkd3d-proton-3.1.tar.zst https://github.com/HansKristian-Work/vkd3d-proton/releases/download/v3.1/vkd3d-proton-3.1.tar.zst
+          echo "b85ea8219b71093a3924913dd7aae6172333dc0c069983ed510816d67f02120b  vkd3d-proton-3.1.tar.zst" | sha256sum -c -
+          tar --zstd -xf vkd3d-proton-3.1.tar.zst -C vkd3d-src
+          VKD3D_DLL="$(find vkd3d-src -type f -path '*/x64/d3d12.dll' -printf '%h\n' | head -n1)"
+          test -n "$VKD3D_DLL"
+          cp -a "$VKD3D_DLL" graphics-stage/vkd3d-proton/x64
+          VKD3D_X32="$(find vkd3d-src -type f -path '*/x86/d3d12.dll' -printf '%h\n' | head -n1 || true)"
+          if [ -n "$VKD3D_X32" ]; then cp -a "$VKD3D_X32" graphics-stage/vkd3d-proton/x86; fi
+          test -f graphics-stage/vkd3d-proton/x64/d3d12.dll
+          tar --zstd -cf dxvk-3.2.tar.zst -C graphics-stage/dxvk .
+          tar --zstd -cf vkd3d-proton-3.1.tar.zst -C graphics-stage/vkd3d-proton .
+          sha256sum dxvk-3.2.tar.zst > dxvk-3.2.tar.zst.sha256
+          sha256sum vkd3d-proton-3.1.tar.zst > vkd3d-proton-3.1.tar.zst.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pcgame-graphics
+          path: |
+            dxvk-3.2.tar.zst
+            dxvk-3.2.tar.zst.sha256
+            vkd3d-proton-3.1.tar.zst
+            vkd3d-proton-3.1.tar.zst.sha256
+          if-no-files-found: error
+
+  assemble-runtime:
+    runs-on: ubuntu-24.04
+    needs: [ build-proot-android, build-linux-arm64, build-wine11, build-graphics ]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pcgame-*
+          path: payloads
+          merge-multiple: true
+      - name: Generate verified component manifest
+        run: |
+          set -euo pipefail
+          cd payloads
+          python3 - <<'PY'
+          import hashlib, json, os
+          components = [
+            ("proot", "proot-arm64-android.tar.zst", "5.1.107.104", "android-arm64"),
+            ("linux-rootfs", "linux-rootfs-arm64.tar.zst", "ubuntu-24.04-arm64-minbase", "linux-arm64-glibc"),
+            ("box64", "box64-arm64.tar.zst", "0.4.4", "linux-arm64-glibc"),
+            ("wine-11", "wine-11-x86_64.tar.zst", "11.0", "linux-x86_64-box64"),
+            ("dxvk", "dxvk-3.2.tar.zst", "3.2", "windows-x64-dll"),
+            ("vkd3d-proton", "vkd3d-proton-3.1.tar.zst", "3.1", "windows-x64-dll"),
+          ]
+          manifest = {"schema_version": 1, "host_abi": "arm64-v8a", "components": []}
+          for cid, filename, version, target in components:
+            if not os.path.isfile(filename):
+              raise SystemExit("Missing component archive: " + filename)
+            h = hashlib.sha256()
+            with open(filename, "rb") as f:
+              for block in iter(lambda: f.read(1024 * 1024), b""):
+                h.update(block)
+            manifest["components"].append({
+              "id": cid, "version": version, "target": target,
+              "archive": filename, "format": "tar.zst", "sha256": h.hexdigest()
+            })
+          with open("components.json", "w") as f:
+            json.dump(manifest, f, indent=2)
+            f.write("\n")
+          PY
+          cat components.json
+          sha256sum *.tar.zst > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pcgame-runtime-payloads
+          path: |
+            payloads/*.tar.zst
+            payloads/components.json
+            payloads/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
