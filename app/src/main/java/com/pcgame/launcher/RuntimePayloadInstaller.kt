@@ -8,6 +8,11 @@ import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.zip.ZipInputStream
+import java.util.zip.GZIPInputStream
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
+import org.apache.commons.compress.compressors.xz.XZCompressorInputStream
+import com.github.luben.zstd.ZstdInputStream
+import android.system.Os
 
 /**
  * Installs user-supplied ZIP payloads only after SHA-256 verification.
@@ -79,7 +84,13 @@ class RuntimePayloadInstaller(private val context: Context, private val layout: 
                 error("SHA-256 tidak cocok. Arsip ditolak. Aktual: $actual")
 
             check(unpacked.mkdirs()) { "Tidak dapat membuat direktori staging." }
-            extractZip(archive, unpacked)
+            when (format.trim().lowercase(Locale.ROOT)) {
+                "zip" -> extractZip(archive, unpacked)
+                "tar.xz" -> extractTar(archive, unpacked, "tar.xz")
+                "tar.zst", "tar.zstd" -> extractTar(archive, unpacked, "tar.zst")
+                "tar.gz", "tgz" -> extractTar(archive, unpacked, "tar.gz")
+                else -> error("Format arsip tidak didukung: $format")
+            }
 
             val parent = target.directory.parentFile ?: error("Direktori target tidak valid.")
             check(parent.exists() || parent.mkdirs()) { "Tidak dapat membuat direktori target." }
@@ -149,6 +160,112 @@ class RuntimePayloadInstaller(private val context: Context, private val layout: 
             }
         }
         if (entries == 0) error("Arsip ZIP kosong.")
+    }
+
+    private fun extractTar(archive: File, destination: File, format: String) {
+        val raw = FileInputStream(archive).buffered()
+        val decoded = when (format) {
+            "tar.xz" -> XZCompressorInputStream(raw, true)
+            "tar.zst" -> ZstdInputStream(raw)
+            "tar.gz" -> GZIPInputStream(raw)
+            else -> error("Kompresi TAR tidak dikenal.")
+        }
+        val pendingHardLinks = ArrayList<Pair<File, String>>()
+        val seen = HashSet<String>()
+        var entries = 0
+        var expanded = 0L
+        TarArchiveInputStream(decoded).use { tar ->
+            while (true) {
+                val entry = tar.nextTarEntry ?: break
+                entries++
+                if (entries > MAX_ENTRIES) error("Arsip TAR memiliki terlalu banyak entri.")
+                val name = entry.name
+                if (!safeEntryName(name)) error("Path TAR tidak aman: $name")
+                val normalized = name.removeSuffix("/")
+                if (!seen.add(normalized)) error("Entri TAR duplikat: $name")
+                val out = File(destination, normalized)
+                ensureInside(destination, out)
+                when {
+                    entry.isDirectory -> {
+                        check(out.exists() || out.mkdirs()) { "Gagal membuat direktori TAR." }
+                        out.setReadable(true, true)
+                        out.setWritable(true, true)
+                        out.setExecutable(true, true)
+                    }
+                    entry.isSymbolicLink -> {
+                        val link = entry.linkName
+                        if (link.isEmpty() || link.startsWith("/") || link.startsWith("\\\\") ||
+                            link.contains('\\\\') || link.contains(':')) {
+                            error("Symlink absolut atau tidak aman ditolak: $name -> $link")
+                        }
+                        val resolved = File(out.parentFile, link)
+                        ensureInside(destination, resolved)
+                        check(out.parentFile?.exists() == true || out.parentFile?.mkdirs() == true) {
+                            "Gagal membuat direktori symlink."
+                        }
+                        Os.symlink(link, out.absolutePath)
+                    }
+                    entry.isLink -> {
+                        val link = entry.linkName
+                        if (!safeEntryName(link)) error("Hardlink TAR tidak aman: $name -> $link")
+                        pendingHardLinks.add(out to link)
+                    }
+                    entry.isFile -> {
+                        check(out.parentFile?.exists() == true || out.parentFile?.mkdirs() == true) {
+                            "Gagal membuat direktori file TAR."
+                        }
+                        FileOutputStream(out).use { output ->
+                            val buffer = ByteArray(64 * 1024)
+                            var fileBytes = 0L
+                            while (true) {
+                                val n = tar.read(buffer)
+                                if (n < 0) break
+                                fileBytes += n
+                                expanded += n
+                                if (fileBytes > MAX_FILE_BYTES || expanded > MAX_EXPANDED_BYTES)
+                                    error("Ukuran hasil ekstraksi TAR melampaui batas.")
+                                output.write(buffer, 0, n)
+                            }
+                            output.fd.sync()
+                        }
+                        out.setReadable(true, true)
+                        out.setWritable(true, true)
+                        if ((entry.mode and 0b001001001) != 0 ||
+                            out.name in EXECUTABLE_NAMES || out.name.startsWith("ld-linux")) {
+                            out.setExecutable(true, true)
+                        }
+                    }
+                    else -> {
+                        // Device nodes and FIFOs are not created inside Android app storage.
+                        // PRoot supplies the Android /dev and /proc mounts at runtime.
+                        if (entry.isCharacterDevice || entry.isBlockDevice || entry.isFIFO) continue
+                        error("Tipe entri TAR tidak didukung: $name")
+                    }
+                }
+            }
+        }
+        pendingHardLinks.forEach { (link, targetName) ->
+            val targetFile = File(destination, targetName)
+            ensureInside(destination, targetFile)
+            if (!targetFile.isFile) error("Target hardlink tidak ditemukan: $targetName")
+            check(link.parentFile?.exists() == true || link.parentFile?.mkdirs() == true) {
+                "Gagal membuat direktori hardlink."
+            }
+            targetFile.inputStream().use { input ->
+                FileOutputStream(link).use { output -> input.copyTo(output) }
+            }
+            link.setReadable(true, true)
+            link.setWritable(true, true)
+            if (targetFile.canExecute()) link.setExecutable(true, true)
+        }
+        if (entries == 0) error("Arsip TAR kosong.")
+    }
+
+    private fun ensureInside(root: File, candidate: File) {
+        val rootPath = root.canonicalFile.path
+        val candidatePath = candidate.canonicalFile.path
+        if (candidatePath != rootPath && !candidatePath.startsWith(rootPath + File.separator))
+            error("Path arsip keluar dari direktori staging.")
     }
 
     private fun safeEntryName(name: String): Boolean {
