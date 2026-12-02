@@ -176,9 +176,13 @@ class MainActivity : Activity() {
             text = "Tampilkan game library"
             setOnClickListener {
                 val entries = library.games()
-                output.text = if (entries.isEmpty()) "Library masih kosong." else entries.joinToString("\\n") {
-                    it.name + " [" + it.id.take(8) + "]" + if (sessions.isRunning(it.id)) " — RUNNING" else ""
-                }
+                if (entries.isEmpty()) output.text = "Library masih kosong."
+                else AlertDialog.Builder(this)
+                    .setTitle("Pilih game")
+                    .setItems(entries.map { it.name + if (sessions.isRunning(it.id)) " — RUNNING" else "" }.toTypedArray()) { _, which ->
+                        library.select(entries[which].id)
+                        output.text = "Game terpilih: " + entries[which].name + "\\nID: " + entries[which].id
+                    }.show()
             }
         }
         val profileButton = Button(this).apply {
