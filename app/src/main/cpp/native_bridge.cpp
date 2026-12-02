@@ -34,25 +34,23 @@ Java_com_pcgame_launcher_MainActivity_nativeRuntimeReport(JNIEnv* env, jobject, 
     const std::string root = raw ? raw : "";
     if (raw) env->ReleaseStringUTFChars(rootPath, raw);
 
-    const bool wine = exists(root + "/wine/bin/wine");
+    const bool wine = exists(root + "/wine-11/bin/wine");
     const bool box64 = exists(root + "/box64/bin/box64");
     const bool dxvk = exists(root + "/dxvk/x64/d3d11.dll") &&
                       exists(root + "/dxvk/x64/dxgi.dll");
     const bool vkd3d = exists(root + "/vkd3d-proton/x64/d3d12.dll");
     const auto device = pcgame::inspect_android_device();
-    const pcgame::GraphicsCapabilities caps{
-        device.vulkan_available, dxvk, vkd3d, false
-    };
+    const pcgame::GraphicsCapabilities caps{device.vulkan_available, dxvk, vkd3d, false};
     const auto d3d11 = pcgame::select_graphics_backend(pcgame::GraphicsApi::Direct3D11, caps);
 
     const std::string s =
         "Runtime payload inventory\n"
-        "Wine: " + state(wine) +
+        "Wine 11: " + state(wine) +
         "\nBox64: " + state(box64) +
         "\nDXVK D3D11/DXGI: " + state(dxvk) +
         "\nVKD3D-Proton D3D12: " + state(vkd3d) +
         "\n\nD3D11 backend: " + d3d11.backend +
         "\nSelection: " + d3d11.reason +
-        "\n\nInventory only. File presence does not validate binary integrity, ABI, dependencies, or execution.";
+        "\n\nFile presence is not proof of integrity, ABI compatibility, dependencies, or successful execution.";
     return env->NewStringUTF(s.c_str());
 }
