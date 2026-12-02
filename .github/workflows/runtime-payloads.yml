@@ -192,6 +192,7 @@ jobs:
           test -x "$WINE_ROOT/bin/wine"
           ln -sf wine "$WINE_ROOT/bin/wine64"
           mkdir -p "$WINE_ROOT/lib/box64"
+          cp -L /lib64/ld-linux-x86-64.so.2 "$WINE_ROOT/lib/box64/ld-linux-x86-64.so.2"
           find "$WINE_ROOT" -type f -print0 | while IFS= read -r -d '' elf; do
             if file -b "$elf" | grep -q "ELF 64-bit.*x86-64"; then
               lddtree -l "$elf" 2>/dev/null || true
