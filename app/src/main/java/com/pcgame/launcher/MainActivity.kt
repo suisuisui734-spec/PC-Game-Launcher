@@ -172,6 +172,12 @@ class MainActivity : Activity() {
             text = "Import game PC (.exe)"
             setOnClickListener { startActivityForResult(GameLibrary.pickerIntent(), GameLibrary.PICK_GAME_REQUEST) }
         }
+        val pickFolder = Button(this).apply {
+            text = "Import folder game lengkap"
+            setOnClickListener {
+                startActivityForResult(GameLibrary.folderPickerIntent(), GameLibrary.PICK_GAME_FOLDER_REQUEST)
+            }
+        }
         val libraryButton = Button(this).apply {
             text = "Tampilkan game library"
             setOnClickListener {
@@ -279,7 +285,7 @@ class MainActivity : Activity() {
             })
             addView(device); addView(components); addView(chain)
             addView(inputReport); addView(touchControls); addView(audioTest)
-            addView(install); addView(pick); addView(libraryButton); addView(profileButton)
+            addView(install); addView(pick); addView(pickFolder); addView(libraryButton); addView(profileButton)
             addView(createGamePrefix); addView(launchGame); addView(stopGame); addView(removeGame); addView(prefix)
             addView(linuxShell); addView(box64Smoke); addView(wineTest); addView(winePeTest); addView(output)
         }
@@ -352,6 +358,24 @@ class MainActivity : Activity() {
         val uri = data?.data ?: return
         if (requestCode == PICK_RUNTIME_ARCHIVE) {
             askPayloadMetadata(uri)
+            return
+        }
+        if (requestCode == GameLibrary.PICK_GAME_FOLDER_REQUEST) {
+            val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            try { contentResolver.takePersistableUriPermission(uri, flags) } catch (_: SecurityException) { }
+            output.text = "Menyalin seluruh folder game dan subfolder..."
+            Thread {
+                try {
+                    val game = library.importGameFolder(uri)
+                    runOnUiThread {
+                        output.text = "FOLDER GAME BERHASIL DIIMPOR\\n" + game.name +
+                            "\\nExecutable launcher: game.exe\\nID: " + game.id +
+                            "\\nFile dan subfolder dipertahankan; prefix perlu dibuat sebelum launch."
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread { output.text = "IMPORT FOLDER GAGAL\\n" + (e.message ?: "Kesalahan tidak diketahui") }
+                }
+            }.start()
             return
         }
         if (requestCode == GameLibrary.PICK_GAME_REQUEST) {
