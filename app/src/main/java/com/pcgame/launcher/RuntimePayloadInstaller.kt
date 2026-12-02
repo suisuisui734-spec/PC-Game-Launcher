@@ -199,7 +199,7 @@ class RuntimePayloadInstaller(private val context: Context, private val layout: 
                     entry.isSymbolicLink -> {
                         val link = entry.linkName
                         if (link.isEmpty() || link.startsWith("\\\\") ||
-                            link.contains('\\\\') || link.contains(':')) {
+                            link.contains('\\') || link.contains(':')) {
                             error("Target symlink tidak aman: $name -> $link")
                         }
                         // Absolute Linux symlinks belong to the guest rootfs.
