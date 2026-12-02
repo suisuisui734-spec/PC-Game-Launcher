@@ -418,12 +418,12 @@ class MainActivity : Activity() {
             .setTitle("Profil: " + game.name)
             .setView(panel)
             .setNeutralButton("Grafis") { _, _ ->
-                val choices = arrayOf("Auto", "DXVK (butuh payload)", "WineD3D (butuh integrasi)")
+                val choices = arrayOf("Auto", "DXVK (Direct3D 9/10/11)", "VKD3D-Proton (Direct3D 12)", "DXVK + VKD3D-Proton", "WineD3D (OpenGL fallback)")
                 AlertDialog.Builder(this@MainActivity).setTitle("Preferensi grafis")
                     .setItems(choices) { _, which ->
-                        val value = listOf("auto", "dxvk", "wined3d")[which]
+                        val value = listOf("auto", "dxvk", "vkd3d", "dxvk-vkd3d", "wined3d")[which]
                         profiles.save(game.id, current.copy(graphics = value))
-                        output.text = "Preferensi grafis tersimpan: " + value + ". Belum diterapkan ke DLL runtime."
+                        output.text = "Profil grafis tersimpan: " + value + ". DLL akan dipasang ke prefix saat game dijalankan."
                     }.show()
             }
             .setNegativeButton("Batal", null)
