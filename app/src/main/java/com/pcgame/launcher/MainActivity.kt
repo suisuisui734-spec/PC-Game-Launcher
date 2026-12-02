@@ -69,6 +69,10 @@ class MainActivity : Activity() {
             text = "Periksa komponen runtime"
             setOnClickListener { output.text = nativeRuntimeReport(runtime.root.absolutePath) }
         }
+        val mediatekOptimization = Button(this).apply {
+            text = "Diagnosa optimasi MediaTek / Mali"
+            setOnClickListener { output.text = MediaTekOptimizer(this@MainActivity).report() }
+        }
         val chain = Button(this).apply {
             text = "Diagnosa Android → PRoot → Box64 → Wine"
             setOnClickListener { output.text = nativeRuntimeChainReport(runtime.root.absolutePath) }
@@ -283,7 +287,7 @@ class MainActivity : Activity() {
             addView(TextView(this@MainActivity).apply {
                 text = "PC GAME"; textSize = 24f; setPadding(4, 8, 4, 16)
             })
-            addView(device); addView(components); addView(chain)
+            addView(device); addView(components); addView(mediatekOptimization); addView(chain)
             addView(inputReport); addView(touchControls); addView(audioTest)
             addView(install); addView(pick); addView(pickFolder); addView(libraryButton); addView(profileButton)
             addView(createGamePrefix); addView(launchGame); addView(stopGame); addView(removeGame); addView(prefix)
