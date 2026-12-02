@@ -187,13 +187,35 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Cache APT packages for Wine build
+        uses: actions/cache@v4
+        with:
+          path: |
+            /var/cache/apt/archives
+            /var/lib/apt/lists
+          key: wine11-apt-${{ runner.os }}-${{ hashFiles('.github/workflows/runtime-payloads.yml') }}
+          restore-keys: |
+            wine11-apt-${{ runner.os }}-
+      - name: Cache Wine compiler outputs
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: wine11-ccache-${{ runner.os }}-${{ hashFiles('.github/workflows/runtime-payloads.yml') }}-v1
+          restore-keys: |
+            wine11-ccache-${{ runner.os }}-
       - name: Install Wine build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential gcc-mingw-w64 g++-mingw-w64             bison flex gettext pkg-config python3 perl pax-utils file curl xz-utils zstd             libasound2-dev libdbus-1-dev libfontconfig1-dev libfreetype-dev libgnutls28-dev             libjpeg-dev libpng-dev libtiff-dev libxml2-dev libxslt1-dev libunwind-dev             libx11-dev libxcomposite-dev libxcursor-dev libxdamage-dev libxext-dev             libxfixes-dev libxi-dev libxinerama-dev libxrandr-dev libxrender-dev libxss-dev             libxkbcommon-dev libxkbcommon-x11-dev libxshmfence-dev libxxf86vm-dev             libpulse-dev libvulkan-dev libwayland-dev libpcap-dev libldap2-dev libkrb5-dev             libcups2-dev libopenal-dev libosmesa6-dev libgl-dev libudev-dev
+          sudo apt-get install -y --no-install-recommends ccache build-essential gcc-mingw-w64 g++-mingw-w64 bison flex gettext pkg-config python3 perl pax-utils file curl xz-utils zstd libasound2-dev libdbus-1-dev libfontconfig1-dev libfreetype-dev libgnutls28-dev libjpeg-dev libpng-dev libtiff-dev libxml2-dev libxslt1-dev libunwind-dev libx11-dev libxcomposite-dev libxcursor-dev libxdamage-dev libxext-dev libxfixes-dev libxi-dev libxinerama-dev libxrandr-dev libxrender-dev libxss-dev libxkbcommon-dev libxkbcommon-x11-dev libxshmfence-dev libxxf86vm-dev libpulse-dev libvulkan-dev libwayland-dev libpcap-dev libldap2-dev libkrb5-dev libcups2-dev libopenal-dev libosmesa6-dev libgl-dev libudev-dev
       - name: Build official Wine 11.0 source for x86_64 Box64
         run: |
           set -euo pipefail
+          export CC="ccache gcc"
+          export CXX="ccache g++"
+          export CCACHE_DIR="$HOME/.cache/ccache"
+          mkdir -p "$CCACHE_DIR"
+          ccache --set-config=max_size=2G
+          ccache --zero-stats
           curl -fL --retry 3 -o wine-11.0.tar.xz https://dl.winehq.org/wine/source/11.0/wine-11.0.tar.xz
           mkdir wine-src
           tar -xf wine-11.0.tar.xz -C wine-src --strip-components=1
@@ -202,6 +224,7 @@ jobs:
           ../wine-src/configure --prefix=/opt/wine --enable-archs=i386,x86_64
           make -j2
           make install DESTDIR="$GITHUB_WORKSPACE/wine-stage"
+          ccache --show-stats
           cd "$GITHUB_WORKSPACE"
           WINE_ROOT="$GITHUB_WORKSPACE/wine-stage/opt/wine"
           test -x "$WINE_ROOT/bin/wine"
