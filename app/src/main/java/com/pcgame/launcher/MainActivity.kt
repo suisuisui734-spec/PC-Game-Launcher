@@ -68,6 +68,19 @@ class MainActivity : Activity() {
                 }.start()
             }
         }
+        val box64Smoke = Button(this).apply {
+            text = "Uji Box64 + ELF x86_64"
+            setOnClickListener {
+                output.text = "Menjalankan ELF x86_64 melalui Box64..."
+                Thread {
+                    val result = linuxRuntime.checkBox64X86Smoke()
+                    runOnUiThread {
+                        output.text = (if (result.ok) "BOX64 X86_64 BERHASIL" else "BOX64 X86_64 GAGAL") +
+                            "\n" + result.output
+                    }
+                }.start()
+            }
+        }
         val install = Button(this).apply {
             text = "Impor payload runtime ZIP"
             setOnClickListener {
@@ -100,7 +113,7 @@ class MainActivity : Activity() {
                 text = "PC GAME"; textSize = 24f; setPadding(4, 8, 4, 16)
             })
             addView(device); addView(components); addView(chain)
-            addView(install); addView(pick); addView(prefix); addView(linuxShell); addView(output)
+            addView(install); addView(pick); addView(prefix); addView(linuxShell); addView(box64Smoke); addView(output)
         }
         setContentView(ScrollView(this).apply { addView(content) })
         refreshSelection()
