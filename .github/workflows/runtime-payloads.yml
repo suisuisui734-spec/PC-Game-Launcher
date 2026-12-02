@@ -126,7 +126,7 @@ jobs:
           sudo chmod 755 rootfs/root
           sudo chmod 1777 rootfs/tmp
           (cd rootfs && find . -mindepth 1 -printf '%P\\0' > "$GITHUB_WORKSPACE/rootfs-files.list")
-          sudo tar --null -T rootfs-files.list --zstd -cf linux-rootfs-arm64.tar.zst -C rootfs
+          sudo tar --null -C rootfs -T rootfs-files.list --zstd -cf linux-rootfs-arm64.tar.zst
           sha256sum linux-rootfs-arm64.tar.zst > linux-rootfs-arm64.tar.zst.sha256
       - name: Build Box64 ARM64 DynaRec and run x86_64 smoke test
         env:
@@ -237,8 +237,10 @@ jobs:
           VKD3D_X32="$(find vkd3d-src -type f -path '*/x86/d3d12.dll' -printf '%h\n' | head -n1 || true)"
           if [ -n "$VKD3D_X32" ]; then cp -a "$VKD3D_X32" graphics-stage/vkd3d-proton/x86; fi
           test -f graphics-stage/vkd3d-proton/x64/d3d12.dll
-          tar --zstd -cf dxvk-3.2.tar.zst -C graphics-stage/dxvk x64 x32 --ignore-failed-read
-          tar --zstd -cf vkd3d-proton-3.1.tar.zst -C graphics-stage/vkd3d-proton x64 x86 --ignore-failed-read
+          DXVK_PATHS=(x64); if [ -d graphics-stage/dxvk/x32 ]; then DXVK_PATHS+=(x32); fi
+          tar --zstd -cf dxvk-3.2.tar.zst -C graphics-stage/dxvk "${DXVK_PATHS[@]}"
+          VKD3D_PATHS=(x64); if [ -d graphics-stage/vkd3d-proton/x86 ]; then VKD3D_PATHS+=(x86); fi
+          tar --zstd -cf vkd3d-proton-3.1.tar.zst -C graphics-stage/vkd3d-proton "${VKD3D_PATHS[@]}"
           sha256sum dxvk-3.2.tar.zst > dxvk-3.2.tar.zst.sha256
           sha256sum vkd3d-proton-3.1.tar.zst > vkd3d-proton-3.1.tar.zst.sha256
       - uses: actions/upload-artifact@v4
