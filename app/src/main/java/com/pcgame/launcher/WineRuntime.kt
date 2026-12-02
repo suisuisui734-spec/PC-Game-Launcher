@@ -5,20 +5,20 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Runs x86_64 Wine Linux binaries through the ARM64 Box64 runtime inside PRoot.
- * Wine payload is expected at rootfs/opt/wine and prefixes are bound from app-private storage.
+ * Wine 11 uses the unified /opt/wine/bin/wine loader; Box64 guest libraries are bundled under /opt/wine/lib/box64.
  */
 class WineRuntime(private val layout: RuntimeLayout) {
     data class Check(val ok: Boolean, val output: String)
 
     private val box64Guest = "/usr/bin/box64-runtime/box64"
-    private val wineGuest = "/opt/wine/bin/wine64"
+    private val wineGuest = "/opt/wine/bin/wine"
 
     private fun preflight(): String? {
         if (!File(layout.bin, "proot").let { it.isFile && it.canExecute() })
             return "PRoot ARM64 belum tersedia."
         if (!File(layout.rootfs, "usr/bin/box64-runtime/box64").isFile)
             return "Box64 belum dipasang di Linux rootfs."
-        if (!File(layout.rootfs, "opt/wine/bin/wine64").isFile)
+        if (!File(layout.rootfs, "opt/wine/bin/wine").isFile)
             return "Wine 11 x86_64 belum dipasang di /opt/wine/bin/wine64."
         return null
     }
@@ -45,7 +45,7 @@ class WineRuntime(private val layout: RuntimeLayout) {
                 environment()["WINEPREFIX"] = "/pcgame-prefix"
                 environment()["WINEARCH"] = "win64"
                 environment()["WINEDEBUG"] = "-all"
-                environment()["BOX64_DYNAREC"] = "1"
+                environment()["BOX64_LD_LIBRARY_PATH"] = "/opt/wine/lib/box64:/opt/wine/lib/wine/x86_64-unix:/opt/wine/lib64"\n                environment()["BOX64_DYNAREC"] = "1"
                 environment()["BOX64_DYNACACHE"] = "1"
                 environment()["BOX64_RCFILE"] = "/usr/bin/box64-runtime/box64-mediatek.box64rc"
             }.start()
