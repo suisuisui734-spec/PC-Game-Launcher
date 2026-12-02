@@ -8,15 +8,12 @@ add_library(pcgame SHARED
   ../../../../native/src/graphics_selector.cpp
   ../../../../native/src/runtime_plan.cpp
   ../../../../native/src/deployment.cpp
+  ../../../../native/src/runtime_chain.cpp
+  ../../../../native/src/process_supervisor.cpp
 )
 target_include_directories(pcgame PRIVATE ../../../../native/include)
 find_library(log-lib log)
 find_library(egl-lib EGL)
 find_library(gles-lib GLESv2)
 find_library(vulkan-lib vulkan)
-target_link_libraries(pcgame
-  ${log-lib}
-  ${egl-lib}
-  ${gles-lib}
-  ${vulkan-lib}
-)
+target_link_libraries(pcgame ${log-lib} ${egl-lib} ${gles-lib} ${vulkan-lib})

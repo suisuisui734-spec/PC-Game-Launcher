@@ -7,6 +7,8 @@ add_library(pcgame_native
   src/graphics_selector.cpp
   src/runtime_plan.cpp
   src/deployment.cpp
+  src/runtime_chain.cpp
+  src/process_supervisor.cpp
 )
 target_include_directories(pcgame_native PUBLIC include)
 include(CTest)

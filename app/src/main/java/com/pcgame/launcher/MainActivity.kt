@@ -12,6 +12,7 @@ import java.io.File
 class MainActivity : Activity() {
     private external fun nativeDeviceReport(): String
     private external fun nativeRuntimeReport(rootPath: String): String
+    private external fun nativeRuntimeChainReport(appRootPath: String): String
     private lateinit var output: TextView
     private lateinit var library: GameLibrary
     private lateinit var runtime: RuntimeLayout
@@ -24,10 +25,8 @@ class MainActivity : Activity() {
         library = GameLibrary(this)
         val status = try {
             runtime.prepare()
-            "Runtime, prefix, game, cache, log, dan staging directories siap."
-        } catch (e: Exception) {
-            "Gagal menyiapkan direktori: \${e.message}"
-        }
+            "Direktori Linux runtime, prefix, game, cache, log, dan staging siap."
+        } catch (e: Exception) { "Gagal menyiapkan direktori: ${e.message}" }
 
         output = TextView(this).apply {
             text = "PC Game Launcher\nMediaTek compatibility foundation\n\n$status"
@@ -42,6 +41,10 @@ class MainActivity : Activity() {
             text = "Periksa komponen runtime"
             setOnClickListener { output.text = nativeRuntimeReport(runtime.runtimes.absolutePath) }
         }
+        val chain = Button(this).apply {
+            text = "Diagnosa jalur Linux → Box64 → Wine"
+            setOnClickListener { output.text = nativeRuntimeChainReport(runtime.root.absolutePath) }
+        }
         val pick = Button(this).apply {
             text = "Pilih file game Windows"
             setOnClickListener { startActivityForResult(GameLibrary.pickerIntent(), GameLibrary.PICK_GAME_REQUEST) }
@@ -49,42 +52,35 @@ class MainActivity : Activity() {
         val prefix = Button(this).apply {
             text = "Siapkan struktur prefix"
             setOnClickListener {
-                val dir = File(runtime.prefixes, "default")
-                val ok = listOf("drive_c", "dosdevices", "user").all {
-                    File(dir, it).mkdirs() || File(dir, it).isDirectory
+                val dir=File(runtime.prefixes,"default")
+                val ok=listOf("drive_c","dosdevices","user").all {
+                    File(dir,it).mkdirs() || File(dir,it).isDirectory
                 }
-                output.text = if (ok)
-                    "Struktur direktori dibuat: \${dir.absolutePath}\nIni belum Wine prefix valid; Wine harus menginisialisasinya."
-                else "Gagal membuat struktur direktori prefix."
+                output.text=if(ok) "Struktur prefix dibuat. Ini belum Wine prefix valid; Wine harus menginisialisasinya."
+                    else "Gagal membuat struktur prefix."
             }
         }
-
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(20, 20, 20, 20)
-            addView(TextView(this@MainActivity).apply {
-                text = "PC GAME"; textSize = 24f; setPadding(4, 8, 4, 16)
-            })
-            addView(device); addView(components); addView(pick); addView(prefix); addView(output)
+        val content=LinearLayout(this).apply {
+            orientation=LinearLayout.VERTICAL; setPadding(20,20,20,20)
+            addView(TextView(this@MainActivity).apply { text="PC GAME"; textSize=24f; setPadding(4,8,4,16) })
+            addView(device); addView(components); addView(chain); addView(pick); addView(prefix); addView(output)
         }
         setContentView(ScrollView(this).apply { addView(content) })
         refreshSelection()
     }
 
     @Deprecated("Deprecated Android callback retained for broad device compatibility")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == GameLibrary.PICK_GAME_REQUEST && resultCode == RESULT_OK) {
-            val uri: Uri = data?.data ?: return
-            val flags = data.flags and android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-            try { contentResolver.takePersistableUriPermission(uri, flags) } catch (_: SecurityException) { }
-            library.remember(uri, uri.lastPathSegment ?: "Selected Windows executable")
-            output.text = "File dipilih: \${library.selectedName()}\nURI tersimpan. Eksekusi EXE belum tersedia."
+    override fun onActivityResult(requestCode:Int,resultCode:Int,data:android.content.Intent?) {
+        super.onActivityResult(requestCode,resultCode,data)
+        if(requestCode==GameLibrary.PICK_GAME_REQUEST && resultCode==RESULT_OK) {
+            val uri:Uri=data?.data ?: return
+            val flags=data.flags and android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+            try { contentResolver.takePersistableUriPermission(uri,flags) } catch (_:SecurityException) { }
+            library.remember(uri,uri.lastPathSegment ?: "Selected Windows executable")
+            output.text="File dipilih: ${library.selectedName()}\nURI tersimpan. Belum disalin ke folder game atau dijalankan."
         }
     }
-
     private fun refreshSelection() {
-        if (library.selectedUri() != null)
-            output.text = "Game tersimpan: \${library.selectedName()}\nFile belum dapat dijalankan."
+        if(library.selectedUri()!=null) output.text="Game tersimpan: ${library.selectedName()}\nBelum dapat dijalankan."
     }
 }
