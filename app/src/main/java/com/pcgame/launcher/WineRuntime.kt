@@ -33,6 +33,7 @@ class WineRuntime(private val layout: RuntimeLayout) {
             proot.absolutePath, "-0", "-r", rootfs.absolutePath,
             "-b", "/dev", "-b", "/proc",
             "-b", prefix.absolutePath + ":/pcgame-prefix",
+            "-b", layout.wineTests.absolutePath + ":/pcgame-tests",
             "-w", "/root",
             box64Guest, wineGuest
         ) + args
@@ -87,5 +88,11 @@ class WineRuntime(private val layout: RuntimeLayout) {
         val registry = runWine(prefix, listOf("reg.exe", "query", "HKLM\\\\Software\\\\Microsoft\\\\Windows NT\\\\CurrentVersion"), 45)
         if (!registry.ok) return Check(false, "Windows registry/DLL smoke test gagal.\\n${registry.output}")
         return Check(true, "PCGAME_WINDOWS_CMD_OK\\nPCGAME_WINDOWS_REGISTRY_OK\\nCMD dan Registry berjalan melalui Wine.\\n${cmd.output}\\n${registry.output}")
+    }
+    fun checkWindowsPeSmoke(name: String = "default"): Check {
+        val fixture = File(layout.wineTests, "pcgame-wine-smoke.exe")
+        if (!fixture.isFile) return Check(false, "Fixture PE belum dipasang. Impor ZIP komponen wine-smoke terlebih dahulu.")
+        val safeName = name.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        return runWine(File(layout.prefixes, safeName), listOf("/pcgame-tests/pcgame-wine-smoke.exe"), 60)
     }
 }
