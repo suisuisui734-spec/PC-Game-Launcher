@@ -53,7 +53,7 @@ class WineRuntime(private val layout: RuntimeLayout) {
             val reader = Thread {
                 try {
                     process.inputStream.bufferedReader().useLines { lines ->
-                        lines.forEach { output.append(it).append('\\n') }
+                        lines.forEach { output.append(it).append('\n') }
                     }
                 } catch (_: Exception) { }
             }
@@ -61,11 +61,11 @@ class WineRuntime(private val layout: RuntimeLayout) {
             if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
                 process.destroyForcibly()
                 reader.join(1000)
-                return Check(false, "Wine timeout setelah ${timeoutSeconds}s.\\n$output")
+                return Check(false, "Wine timeout setelah ${timeoutSeconds}s.\n$output")
             }
             reader.join(1000)
             val text = output.toString()
-            Check(process.exitValue() == 0, "Exit code: ${process.exitValue()}\\n$text")
+            Check(process.exitValue() == 0, "Exit code: ${process.exitValue()}\n$text")
         } catch (e: Exception) {
             Check(false, "Gagal menjalankan Wine melalui Box64: ${e.message ?: e.javaClass.simpleName}")
         }
@@ -84,10 +84,10 @@ class WineRuntime(private val layout: RuntimeLayout) {
         val safeName = name.replace(Regex("[^A-Za-z0-9._-]"), "_")
         val prefix = File(layout.prefixes, safeName)
         val cmd = runWine(prefix, listOf("cmd.exe", "/c", "echo PCGAME_WINDOWS_CMD_OK"), 45)
-        if (!cmd.ok) return Check(false, "Windows command/DLL smoke test gagal.\\n${cmd.output}")
-        val registry = runWine(prefix, listOf("reg.exe", "query", "HKLM\\\\Software\\\\Microsoft\\\\Windows NT\\\\CurrentVersion"), 45)
-        if (!registry.ok) return Check(false, "Windows registry/DLL smoke test gagal.\\n${registry.output}")
-        return Check(true, "PCGAME_WINDOWS_CMD_OK\\nPCGAME_WINDOWS_REGISTRY_OK\\nCMD dan Registry berjalan melalui Wine.\\n${cmd.output}\\n${registry.output}")
+        if (!cmd.ok) return Check(false, "Windows command/DLL smoke test gagal.\n${cmd.output}")
+        val registry = runWine(prefix, listOf("reg.exe", "query", "HKLM\\Software\\Microsoft\\Windows NT\\CurrentVersion"), 45)
+        if (!registry.ok) return Check(false, "Windows registry/DLL smoke test gagal.\n${registry.output}")
+        return Check(true, "PCGAME_WINDOWS_CMD_OK\nPCGAME_WINDOWS_REGISTRY_OK\nCMD dan Registry berjalan melalui Wine.\n${cmd.output}\n${registry.output}")
     }
     fun checkWindowsPeSmoke(name: String = "default"): Check {
         val fixture = File(layout.wineTests, "pcgame-wine-smoke.exe")
