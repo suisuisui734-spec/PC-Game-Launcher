@@ -61,37 +61,31 @@ jobs:
           sudo apt-get install -y dpkg-dev gzip
           TERMUX_REPO="https://packages.termux.dev/apt/termux-main"
           curl -fL --retry 3 -o termux-packages.gz "$TERMUX_REPO/dists/stable/main/binary-aarch64/Packages.gz"
-          python3 - <<'PY'
-          import gzip
-          data = gzip.open("termux-packages.gz", "rt", encoding="utf-8").read()
-          for stanza in data.split("\\n\\n"):
-              fields = {}
-              for line in stanza.splitlines():
-                  if line and not line[0].isspace() and ": " in line:
-                      k, v = line.split(": ", 1)
-                      fields[k] = v
-              if fields.get("Package") == "libtalloc":
-                  print(fields["Filename"])
-                  break
-          else:
-              raise SystemExit("libtalloc package not found in Termux ARM64 index")
-          PY
           TALLOC_DEB_PATH="$(python3 - <<'PY'
           import gzip
           data = gzip.open("termux-packages.gz", "rt", encoding="utf-8").read()
-          for stanza in data.split("\\n\\n"):
-              fields = {}
-              for line in stanza.splitlines():
-                  if line and not line[0].isspace() and ": " in line:
-                      k, v = line.split(": ", 1)
-                      fields[k] = v
-              if fields.get("Package") == "libtalloc":
-                  print(fields["Filename"])
-                  break
-          else:
-              raise SystemExit("libtalloc package not found")
+          current = {}
+          package = None
+          for line in data.splitlines() + [""]:
+              if not line:
+                  if current.get("Package") == "libtalloc":
+                      package = current
+                      break
+                  current = {}
+                  continue
+              if line[0].isspace() or ": " not in line:
+                  continue
+              key, value = line.split(": ", 1)
+              current[key] = value
+          if package is None:
+              raise SystemExit("libtalloc package not found in Termux ARM64 index")
+          filename = package.get("Filename")
+          if not filename:
+              raise SystemExit("Termux libtalloc entry has no Filename field")
+          print(filename)
           PY
           )"
+          printf 'Selected Termux libtalloc package: %s\n' "$TALLOC_DEB_PATH"
           curl -fL --retry 3 -o libtalloc.deb "$TERMUX_REPO/$TALLOC_DEB_PATH"
           mkdir -p "$GITHUB_WORKSPACE/talloc-prefix"
           dpkg-deb -x libtalloc.deb "$GITHUB_WORKSPACE/talloc-prefix"
