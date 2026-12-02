@@ -20,7 +20,6 @@ class MainActivity : Activity() {
     private lateinit var library: GameLibrary
     private lateinit var runtime: RuntimeLayout
     private lateinit var installer: RuntimePayloadInstaller
-    private var pendingArchive: Uri? = null
 
     companion object {
         init { System.loadLibrary("pcgame") }
@@ -126,7 +125,6 @@ class MainActivity : Activity() {
         if (resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         if (requestCode == PICK_RUNTIME_ARCHIVE) {
-            pendingArchive = uri
             askPayloadMetadata(uri)
             return
         }
