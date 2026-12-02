@@ -20,6 +20,7 @@ class MainActivity : Activity() {
     private lateinit var library: GameLibrary
     private lateinit var runtime: RuntimeLayout
     private lateinit var installer: RuntimePayloadInstaller
+    private lateinit var linuxRuntime: LinuxRuntime
 
     companion object {
         init { System.loadLibrary("pcgame") }
@@ -31,6 +32,7 @@ class MainActivity : Activity() {
         runtime = RuntimeLayout(this)
         library = GameLibrary(this)
         installer = RuntimePayloadInstaller(this, runtime)
+        linuxRuntime = LinuxRuntime(runtime)
         val status = try {
             runtime.prepare()
             "Direktori PRoot, Linux rootfs, runtime, prefix, game, cache dan staging siap."
@@ -52,6 +54,19 @@ class MainActivity : Activity() {
         val chain = Button(this).apply {
             text = "Diagnosa Android → PRoot → Box64 → Wine"
             setOnClickListener { output.text = nativeRuntimeChainReport(runtime.root.absolutePath) }
+        }
+        val linuxShell = Button(this).apply {
+            text = "Uji Linux ARM64 melalui PRoot"
+            setOnClickListener {
+                output.text = "Menjalankan pemeriksaan Linux shell..."
+                Thread {
+                    val result = linuxRuntime.checkAndRunShell()
+                    runOnUiThread {
+                        output.text = (if (result.ok) "LINUX SHELL BERHASIL" else "LINUX SHELL GAGAL") +
+                            "\\n" + result.output
+                    }
+                }.start()
+            }
         }
         val install = Button(this).apply {
             text = "Impor payload runtime ZIP"
@@ -85,7 +100,7 @@ class MainActivity : Activity() {
                 text = "PC GAME"; textSize = 24f; setPadding(4, 8, 4, 16)
             })
             addView(device); addView(components); addView(chain)
-            addView(install); addView(pick); addView(prefix); addView(output)
+            addView(install); addView(pick); addView(prefix); addView(linuxShell); addView(output)
         }
         setContentView(ScrollView(this).apply { addView(content) })
         refreshSelection()
