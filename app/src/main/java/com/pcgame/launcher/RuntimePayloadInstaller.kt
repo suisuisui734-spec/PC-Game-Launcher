@@ -22,7 +22,7 @@ class RuntimePayloadInstaller(private val context: Context, private val layout: 
         val dir = when (id) {
             "proot" -> layout.bin
             "linux-rootfs" -> layout.rootfs
-            "box64" -> File(layout.rootfs, "usr/bin")
+            "box64" -> File(layout.rootfs, "usr/bin/box64-runtime")
             "wine-11" -> File(layout.rootfs, "opt/wine")
             "dxvk", "vkd3d-proton", "wined3d" -> File(layout.runtimes, id)
             else -> return null
