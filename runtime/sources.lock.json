@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "host_abi": "arm64-v8a",
+  "policy": "Use pinned upstream source/release versions. Runtime archives are produced by GitHub Actions and receive generated SHA-256 values in components.json.",
+  "components": [
+    {
+      "id": "proot",
+      "version": "5.1.107.104",
+      "source": "https://github.com/termux/proot",
+      "source_ref": "v5.1.107.104",
+      "source_sha256": "7d4886c519b743afcdb30a0b796038c7bf58ecd3447e9edb517062ba3ca15de8",
+      "dependency": "talloc 2.5.0",
+      "dependency_sha256": "912afa237510ae542a7733998eb18a12bcda35ab6729c8e2ddb43e8d0ebab007",
+      "target": "android-arm64",
+      "archive": "proot-arm64-android.tar.zst"
+    },
+    {
+      "id": "linux-rootfs",
+      "version": "Ubuntu 24.04 Noble minimal ARM64",
+      "source": "https://ports.ubuntu.com/ubuntu-ports",
+      "target": "linux-arm64-glibc",
+      "archive": "linux-rootfs-arm64.tar.zst"
+    },
+    {
+      "id": "box64",
+      "version": "0.4.4",
+      "source": "https://github.com/ptitSeb/box64",
+      "source_ref": "2f130fab1d6e1a4ee8a71dc60cfdfcc839ad192a",
+      "target": "linux-arm64-glibc-dynarec",
+      "archive": "box64-arm64.tar.zst"
+    },
+    {
+      "id": "wine-11",
+      "version": "11.0",
+      "source": "https://dl.winehq.org/wine/source/11.0/wine-11.0.tar.xz",
+      "target": "linux-x86_64-through-box64",
+      "build": "WoW64 architecture set i386,x86_64",
+      "archive": "wine-11-x86_64.tar.zst"
+    },
+    {
+      "id": "dxvk",
+      "version": "3.2",
+      "source": "https://github.com/doitsujin/dxvk/releases/download/v3.2/dxvk-3.2.tar.gz",
+      "source_sha256": "17449ed21602377971289eb2984750699825ac1bac3bbfa2426b2bba0f355692",
+      "target": "windows-x64-dll",
+      "archive": "dxvk-3.2.tar.zst"
+    },
+    {
+      "id": "vkd3d-proton",
+      "version": "3.1",
+      "source": "https://github.com/HansKristian-Work/vkd3d-proton/releases/download/v3.1/vkd3d-proton-3.1.tar.zst",
+      "source_sha256": "b85ea8219b71093a3924913dd7aae6172333dc0c069983ed510816d67f02120b",
+      "target": "windows-x64-dll",
+      "archive": "vkd3d-proton-3.1.tar.zst"
+    }
+  ]
+}
