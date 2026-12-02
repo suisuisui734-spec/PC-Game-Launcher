@@ -167,7 +167,7 @@ class MainActivity : Activity() {
             setOnClickListener {
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "application/zip"
+                    type = "*/*"
                 }
                 startActivityForResult(intent, PICK_RUNTIME_ARCHIVE)
             }
@@ -336,11 +336,11 @@ class MainActivity : Activity() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(36, 12, 36, 0)
-            addView(component); addView(hash)
+            addView(format); addView(component); addView(hash)
         }
         AlertDialog.Builder(this@MainActivity)
-            .setTitle("Verifikasi payload ZIP")
-            .setMessage("Masukkan ID komponen dan SHA-256 dari sumber rilis tepercaya. Jangan gunakan hash contoh.")
+            .setTitle("Verifikasi payload runtime")
+            .setMessage("Masukkan format arsip, ID komponen, dan SHA-256 dari sumber rilis tepercaya. Format: zip, tar.xz, tar.zst, tar.gz.")
             .setView(panel)
             .setNegativeButton("Batal", null)
             .setPositiveButton("Verifikasi & pasang") { _, _ ->
@@ -348,7 +348,7 @@ class MainActivity : Activity() {
                 val sha = hash.text.toString().trim()
                 output.text = "Memverifikasi checksum dan mengekstrak payload..."
                 Thread {
-                    val result = installer.installZip(uri, id, sha)
+                    val result = installer.installArchive(uri, id, sha, archiveFormat)
                     runOnUiThread { output.text = result.message }
                 }.start()
             }
