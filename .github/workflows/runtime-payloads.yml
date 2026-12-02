@@ -48,6 +48,16 @@ jobs:
           export RANLIB="$TOOLCHAIN/llvm-ranlib"
           export STRIP="$TOOLCHAIN/llvm-strip"
 
+          # Export the NDK cross-compiler before configuring talloc; Waf otherwise
+          # probes the host compiler and fails with a missing compiler command.
+          export NDK="$ANDROID_SDK_ROOT/ndk/27.2.12479018"
+          export TOOLCHAIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CC="$TOOLCHAIN/aarch64-linux-android26-clang"
+          export AR="$TOOLCHAIN/llvm-ar"
+          export RANLIB="$TOOLCHAIN/llvm-ranlib"
+          export STRIP="$TOOLCHAIN/llvm-strip"
+          test -x "$CC"
+
           curl -fL --retry 3 -o talloc.tar.gz https://www.samba.org/ftp/talloc/talloc-2.5.0.tar.gz
           echo "912afa237510ae542a7733998eb18a12bcda35ab6729c8e2ddb43e8d0ebab007  talloc.tar.gz" | sha256sum -c -
           tar -xzf talloc.tar.gz
@@ -135,8 +145,13 @@ jobs:
           sudo mkdir -p rootfs/root rootfs/tmp
           sudo chmod 755 rootfs/root
           sudo chmod 1777 rootfs/tmp
-          (cd rootfs && find . -mindepth 1 -printf '%P\\0' > "$GITHUB_WORKSPACE/rootfs-files.list")
-          sudo tar --null -C rootfs -T rootfs-files.list --zstd -cf linux-rootfs-arm64.tar.zst
+          # Rootfs contains root-only directories (e.g. /etc/ssl/private).
+          # Generate the file list and archive as root, while keeping the list
+          # outside rootfs so it cannot be included in the payload.
+          sudo find rootfs -mindepth 1 -printf '%P\\0' > "$GITHUB_WORKSPACE/rootfs-files.list"
+          sudo tar --null -C rootfs -T "$GITHUB_WORKSPACE/rootfs-files.list" --zstd -cf linux-rootfs-arm64.tar.zst
+          sudo chown "$USER":"$USER" linux-rootfs-arm64.tar.zst
+          rm -f "$GITHUB_WORKSPACE/rootfs-files.list"
           sha256sum linux-rootfs-arm64.tar.zst > linux-rootfs-arm64.tar.zst.sha256
       - name: Build Box64 ARM64 DynaRec and run x86_64 smoke test
         env:
