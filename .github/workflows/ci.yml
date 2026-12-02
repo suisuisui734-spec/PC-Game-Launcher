@@ -37,8 +37,25 @@ jobs:
           # sdkmanager is still installed and added to PATH with an empty package list.
           packages: ''
       - name: Install Android SDK components
+        shell: bash
         run: |
-          sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+          set -euo pipefail
+          packages=("platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1")
+          for attempt in 1 2 3; do
+            echo "Android SDK installation attempt ${attempt}/3"
+            if sdkmanager --install "${packages[@]}"; then
+              break
+            fi
+            if [[ "${attempt}" -eq 3 ]]; then
+              echo "Android SDK installation failed after 3 attempts."
+              exit 1
+            fi
+            # Remove an incomplete NDK download before retrying.
+            rm -rf "${ANDROID_SDK_ROOT}/ndk/27.2.12479018"
+            sleep $((attempt * 10))
+          done
+          test -d "${ANDROID_SDK_ROOT}/ndk/27.2.12479018"
+          test -d "${ANDROID_SDK_ROOT}/platforms/android-35"
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
       - name: Upload debug APK
