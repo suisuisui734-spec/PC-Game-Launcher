@@ -92,19 +92,25 @@ jobs:
           export CFLAGS="-O2 -fPIC"
           export LDFLAGS=""
           ./configure --prefix="$GITHUB_WORKSPACE/talloc-prefix" --disable-rpath --disable-python --cross-compile --cross-answers=cross-answers.txt
-          make -j2
+          make -j2 V=1
+          test -d bin/default
+          find bin/default -maxdepth 1 -type f -name '*.o' -print | head
           mkdir -p "$GITHUB_WORKSPACE/talloc-prefix/lib" "$GITHUB_WORKSPACE/talloc-prefix/include"
-          cd bin/default
-          "$AR" rcs libtalloc.a talloc*.o
-          cp libtalloc.a "$GITHUB_WORKSPACE/talloc-prefix/lib/"
+          if [ -f bin/default/libtalloc.a ]; then
+            cp bin/default/libtalloc.a "$GITHUB_WORKSPACE/talloc-prefix/lib/libtalloc.a"
+          else
+            (cd bin/default && "$AR" rcs "$GITHUB_WORKSPACE/talloc-prefix/lib/libtalloc.a" talloc*.o)
+          fi
+          test -s "$GITHUB_WORKSPACE/talloc-prefix/lib/libtalloc.a"
           cp "$GITHUB_WORKSPACE/talloc-2.5.0/talloc.h" "$GITHUB_WORKSPACE/talloc-prefix/include/"
+          file "$GITHUB_WORKSPACE/talloc-prefix/lib/libtalloc.a"
 
           cd "$GITHUB_WORKSPACE"
           curl -fL --retry 3 -o proot.zip https://github.com/termux/proot/archive/refs/tags/v5.1.107.104.zip
           echo "7d4886c519b743afcdb30a0b796038c7bf58ecd3447e9edb517062ba3ca15de8  proot.zip" | sha256sum -c -
           unzip -q proot.zip
           cd proot-5.1.107.104
-          make -C src -j2 CC="$CC" LD="$CC" STRIP="$STRIP" \
+          make -C src -j2 V=1 CC="$CC" LD="$CC" STRIP="$STRIP" \
             CPPFLAGS="-D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -I. -Isrc -I$GITHUB_WORKSPACE/talloc-prefix/include -DARG_MAX=131072 -DVERSION=\\\"5.1.107.104\\\"" \
             LDFLAGS="-L$GITHUB_WORKSPACE/talloc-prefix/lib -Wl,-Bstatic -ltalloc -Wl,-Bdynamic -Wl,-z,noexecstack"
           mkdir -p "$GITHUB_WORKSPACE/out-proot"
