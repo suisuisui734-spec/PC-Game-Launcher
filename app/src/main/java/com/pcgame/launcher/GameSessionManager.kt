@@ -138,8 +138,8 @@ class GameSessionManager(private val layout: RuntimeLayout) {
                         "Gagal mencadangkan DLL " + source.name
                     }
                 }
-                source.copyTo(destination, overwrite = true)
                 installedNames.add(source.name)
+                source.copyTo(destination, overwrite = true)
             }
             stateFile.writeText(installedNames.joinToString("\n"))
         } catch (e: Exception) {
