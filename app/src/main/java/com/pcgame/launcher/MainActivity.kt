@@ -31,6 +31,8 @@ class MainActivity : Activity() {
     private lateinit var wineRuntime: WineRuntime
     private lateinit var inputRouter: InputRouter
     private val audioOutput = AudioOutput()
+    private lateinit var profiles: GameProfiles
+    private lateinit var sessions: GameSessionManager
 
     companion object {
         init { System.loadLibrary("pcgame") }
@@ -44,6 +46,8 @@ class MainActivity : Activity() {
         installer = RuntimePayloadInstaller(this, runtime)
         linuxRuntime = LinuxRuntime(runtime)
         wineRuntime = WineRuntime(runtime)
+        profiles = GameProfiles(this)
+        sessions = GameSessionManager(runtime)
         inputRouter = InputRouter { type, code, value, x, y ->
             nativeSubmitInput(type, code, value, x, y)
         }
@@ -165,8 +169,62 @@ class MainActivity : Activity() {
             }
         }
         val pick = Button(this).apply {
-            text = "Pilih file game Windows"
+            text = "Import game PC (.exe)"
             setOnClickListener { startActivityForResult(GameLibrary.pickerIntent(), GameLibrary.PICK_GAME_REQUEST) }
+        }
+        val libraryButton = Button(this).apply {
+            text = "Tampilkan game library"
+            setOnClickListener {
+                val entries = library.games()
+                output.text = if (entries.isEmpty()) "Library masih kosong." else entries.joinToString("\\n") {
+                    it.name + " [" + it.id.take(8) + "]" + if (sessions.isRunning(it.id)) " — RUNNING" else ""
+                }
+            }
+        }
+        val profileButton = Button(this).apply {
+            text = "Profil game: resolusi / grafis / kontrol"
+            setOnClickListener { configureSelectedProfile() }
+        }
+        val createGamePrefix = Button(this).apply {
+            text = "Buat prefix untuk game terpilih"
+            setOnClickListener {
+                val game = library.selectedGame()
+                if (game == null) output.text = "Import atau pilih game terlebih dahulu."
+                else {
+                    output.text = "Menginisialisasi prefix Wine terpisah untuk " + game.name + "..."
+                    Thread {
+                        val result = wineRuntime.initializePrefix(game.id)
+                        runOnUiThread { output.text = (if (result.ok) "PREFIX SIAP" else "PREFIX GAGAL") + "\\n" + result.output }
+                    }.start()
+                }
+            }
+        }
+        val launchGame = Button(this).apply {
+            text = "Jalankan game terpilih"
+            setOnClickListener {
+                val game = library.selectedGame()
+                if (game == null) output.text = "Pilih game dari library terlebih dahulu."
+                else {
+                    val result = sessions.launch(game, profiles.load(game.id))
+                    output.text = result.message
+                }
+            }
+        }
+        val stopGame = Button(this).apply {
+            text = "Hentikan game terpilih"
+            setOnClickListener {
+                val id = library.selectedId()
+                output.text = if (id == null) "Tidak ada game terpilih." else sessions.stop(id).message
+            }
+        }
+        val removeGame = Button(this).apply {
+            text = "Hapus game terpilih dari library"
+            setOnClickListener {
+                val id = library.selectedId()
+                output.text = if (id == null) "Tidak ada game terpilih."
+                    else if (sessions.isRunning(id)) "Hentikan game sebelum menghapusnya."
+                    else if (library.remove(id)) "Game dihapus dari penyimpanan aplikasi." else "Gagal menghapus game."
+            }
         }
         val prefix = Button(this).apply {
             text = "Siapkan struktur prefix"
@@ -205,7 +263,8 @@ class MainActivity : Activity() {
             })
             addView(device); addView(components); addView(chain)
             addView(inputReport); addView(touchControls); addView(audioTest)
-            addView(install); addView(pick); addView(prefix)
+            addView(install); addView(pick); addView(libraryButton); addView(profileButton)
+            addView(createGamePrefix); addView(launchGame); addView(stopGame); addView(removeGame); addView(prefix)
             addView(linuxShell); addView(box64Smoke); addView(wineTest); addView(winePeTest); addView(output)
         }
         setContentView(ScrollView(this).apply { addView(content) })
@@ -237,6 +296,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        sessions.stopAll()
         audioOutput.stop()
         super.onDestroy()
     }
@@ -284,6 +344,55 @@ class MainActivity : Activity() {
             library.remember(uri, uri.lastPathSegment ?: "Selected Windows executable")
             output.text = "File dipilih: " + library.selectedName() + "\nFile belum diimpor ke direktori game."
         }
+    }
+
+    private fun configureSelectedProfile() {
+        val game = library.selectedGame()
+        if (game == null) { output.text = "Pilih game dari library terlebih dahulu."; return }
+        val current = profiles.load(game.id)
+        val resolution = EditText(this).apply {
+            setSingleLine(true)
+            setText(current.width.toString() + "x" + current.height)
+            hint = "Contoh: 1280x720"
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(32, 8, 32, 0)
+            addView(TextView(this@MainActivity).apply { text = "Resolusi desktop virtual" })
+            addView(resolution)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Profil: " + game.name)
+            .setView(panel)
+            .setNeutralButton("Grafis") { _, _ ->
+                val choices = arrayOf("Auto", "DXVK (butuh payload)", "WineD3D (butuh integrasi)")
+                AlertDialog.Builder(this).setTitle("Preferensi grafis")
+                    .setItems(choices) { _, which ->
+                        val value = listOf("auto", "dxvk", "wined3d")[which]
+                        profiles.save(game.id, current.copy(graphics = value))
+                        output.text = "Preferensi grafis tersimpan: " + value + ". Belum diterapkan ke DLL runtime."
+                    }.show()
+            }
+            .setNegativeButton("Batal", null)
+            .setPositiveButton("Kontrol") { _, _ ->
+                val raw = resolution.text.toString().lowercase().split("x")
+                val w = raw.getOrNull(0)?.toIntOrNull()
+                val h = raw.getOrNull(1)?.toIntOrNull()
+                if (w == null || h == null || w !in 640..3840 || h !in 480..2160) {
+                    output.text = "Format resolusi tidak valid. Gunakan lebar x tinggi, misalnya 1280x720."
+                } else {
+                    profiles.save(game.id, current.copy(width = w, height = h))
+                    val choices = arrayOf("Touch default", "Keyboard + mouse", "Gamepad")
+                    AlertDialog.Builder(this).setTitle("Preset kontrol")
+                        .setItems(choices) { _, which ->
+                            val value = listOf("touch-default", "keyboard-mouse", "gamepad")[which]
+                            profiles.save(game.id, profiles.load(game.id).copy(controls = value))
+                            output.text = "Profil tersimpan: " + w + "x" + h + ", kontrol " + value +
+                                ". Pemetaan kontrol ke Wine belum terhubung."
+                        }.show()
+                }
+            }
+            .show()
     }
 
     private fun refreshSelection() {
