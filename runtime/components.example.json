@@ -1,10 +1,12 @@
 {
   "schema_version": 1,
-  "target_abi": "arm64-v8a",
+  "host_abi": "arm64-v8a",
   "components": [
-    {"id":"wine-11","version":"11","install_dir":"wine-11","entrypoint":"bin/wine","archive":"tar.zst","sha256":"REPLACE_WITH_VERIFIED_SHA256","source":"REPLACE_WITH_OFFICIAL_RELEASE_URL"},
-    {"id":"box64","version":"PINNED_VERSION_REQUIRED","install_dir":"box64","entrypoint":"bin/box64","archive":"tar.zst","sha256":"REPLACE_WITH_VERIFIED_SHA256","source":"REPLACE_WITH_TRUSTED_RELEASE_URL"},
-    {"id":"dxvk","version":"PINNED_VERSION_REQUIRED","install_dir":"dxvk","entrypoint":"x64/d3d11.dll","archive":"tar.gz","sha256":"REPLACE_WITH_VERIFIED_SHA256","source":"REPLACE_WITH_OFFICIAL_RELEASE_URL"},
-    {"id":"vkd3d-proton","version":"PINNED_VERSION_REQUIRED","install_dir":"vkd3d-proton","entrypoint":"x64/d3d12.dll","archive":"tar.gz","sha256":"REPLACE_WITH_VERIFIED_SHA256","source":"REPLACE_WITH_OFFICIAL_RELEASE_URL"}
+    {"id":"proot","version":"PINNED_ANDROID_BUILD_REQUIRED","install_dir":"bin","entrypoint":"proot","target":"android-arm64","archive":"tar.xz","sha256":"REPLACE_WITH_VERIFIED_SHA256","source":"REPLACE_WITH_TRUSTED_RELEASE_URL"},
+    {"id":"linux-rootfs","version":"PINNED_ROOTFS_REQUIRED","install_dir":"rootfs","entrypoint":"lib/ld-linux-aarch64.so.1","target":"linux-arm64-glibc","archive":"tar.zst","sha256":"REPLACE_WITH_VERIFIED_SHA256","source":"REPLACE_WITH_TRUSTED_ROOTFS_URL"},
+    {"id":"box64","version":"PINNED_VERSION_REQUIRED","install_dir":"rootfs/usr/bin","entrypoint":"box64","target":"linux-arm64-glibc","archive":"tar.zst","sha256":"REPLACE_WITH_VERIFIED_SHA256","source":"REPLACE_WITH_TRUSTED_RELEASE_URL"},
+    {"id":"wine-11","version":"11","install_dir":"rootfs/opt/wine","entrypoint":"bin/wine","target":"linux-arm64-glibc","archive":"tar.zst","sha256":"REPLACE_WITH_VERIFIED_SHA256","source":"REPLACE_WITH_OFFICIAL_RELEASE_URL"},
+    {"id":"dxvk","version":"PINNED_VERSION_REQUIRED","install_dir":"runtimes/dxvk","entrypoint":"x64/d3d11.dll","target":"windows-x64-payload","archive":"tar.gz","sha256":"REPLACE_WITH_VERIFIED_SHA256","source":"REPLACE_WITH_OFFICIAL_RELEASE_URL"},
+    {"id":"vkd3d-proton","version":"PINNED_VERSION_REQUIRED","install_dir":"runtimes/vkd3d-proton","entrypoint":"x64/d3d12.dll","target":"windows-x64-payload","archive":"tar.gz","sha256":"REPLACE_WITH_VERIFIED_SHA256","source":"REPLACE_WITH_OFFICIAL_RELEASE_URL"}
   ]
 }
