@@ -55,52 +55,54 @@ jobs:
           # Fail with a clear diagnostic if the licensed NDK was not installed.
           test -x "$CC"
 
-          curl -fL --retry 3 -o talloc.tar.gz https://www.samba.org/ftp/talloc/talloc-2.5.0.tar.gz
-          echo "912afa237510ae542a7733998eb18a12bcda35ab6729c8e2ddb43e8d0ebab007  talloc.tar.gz" | sha256sum -c -
-          tar -xzf talloc.tar.gz
-          cd talloc-2.5.0
-          cat > cross-answers.txt <<'ANSWERS'
-          Checking uname sysname type: "Linux"
-          Checking uname machine type: "dontcare"
-          Checking uname release type: "dontcare"
-          Checking uname version type: "dontcare"
-          Checking simple C program: OK
-          building library support: OK
-          Checking for large file support: OK
-          Checking for -D_FILE_OFFSET_BITS=64: OK
-          Checking for WORDS_BIGENDIAN: OK
-          Checking C99 vsnprintf: OK
-          Checking for HAVE_SECURE_MKSTEMP: OK
-          rpath library support: OK
-          -Wl,--version-script support: FAIL
-          Checking correct behavior of strtoll: OK
-          Checking correct behavior of strptime: OK
-          Checking for HAVE_IFACE_GETIFADDRS: OK
-          Checking for HAVE_IFACE_IFCONF: OK
-          Checking for HAVE_IFACE_IFREQ: OK
-          Checking getconf LFS_CFLAGS: OK
-          Checking for large file support without additional flags: OK
-          Checking for working strptime: OK
-          Checking for HAVE_SHARED_MMAP: OK
-          Checking for HAVE_MREMAP: OK
-          Checking for HAVE_INCOHERENT_MMAP: OK
-          Checking getconf large file support flags work: OK
-          ANSWERS
-          export CFLAGS="-O2 -fPIC"
-          export LDFLAGS=""
-          ./configure --prefix="$GITHUB_WORKSPACE/talloc-prefix" --disable-rpath --disable-python --cross-compile --cross-answers=cross-answers.txt
-          make -j2 V=1
-          test -d bin/default
-          find bin/default -maxdepth 1 -type f -name '*.o' -print | head
-          mkdir -p "$GITHUB_WORKSPACE/talloc-prefix/lib" "$GITHUB_WORKSPACE/talloc-prefix/include"
-          if [ -f bin/default/libtalloc.a ]; then
-            cp bin/default/libtalloc.a "$GITHUB_WORKSPACE/talloc-prefix/lib/libtalloc.a"
-          else
-            (cd bin/default && "$AR" rcs "$GITHUB_WORKSPACE/talloc-prefix/lib/libtalloc.a" talloc*.o)
-          fi
-          test -s "$GITHUB_WORKSPACE/talloc-prefix/lib/libtalloc.a"
-          cp "$GITHUB_WORKSPACE/talloc-2.5.0/talloc.h" "$GITHUB_WORKSPACE/talloc-prefix/include/"
-          file "$GITHUB_WORKSPACE/talloc-prefix/lib/libtalloc.a"
+          # Use the official Termux ARM64/Bionic libtalloc package.
+          # Building talloc's Waf cross configuration here fails because its
+          # cross-answers file is incomplete for this upstream release.
+          sudo apt-get install -y dpkg-dev gzip
+          TERMUX_REPO="https://packages.termux.dev/apt/termux-main"
+          curl -fL --retry 3 -o termux-packages.gz "$TERMUX_REPO/dists/stable/main/binary-aarch64/Packages.gz"
+          python3 - <<'PY'
+          import gzip
+          data = gzip.open("termux-packages.gz", "rt", encoding="utf-8").read()
+          for stanza in data.split("\\n\\n"):
+              fields = {}
+              for line in stanza.splitlines():
+                  if line and not line[0].isspace() and ": " in line:
+                      k, v = line.split(": ", 1)
+                      fields[k] = v
+              if fields.get("Package") == "libtalloc":
+                  print(fields["Filename"])
+                  break
+          else:
+              raise SystemExit("libtalloc package not found in Termux ARM64 index")
+          PY
+          TALLOC_DEB_PATH="$(python3 - <<'PY'
+          import gzip
+          data = gzip.open("termux-packages.gz", "rt", encoding="utf-8").read()
+          for stanza in data.split("\\n\\n"):
+              fields = {}
+              for line in stanza.splitlines():
+                  if line and not line[0].isspace() and ": " in line:
+                      k, v = line.split(": ", 1)
+                      fields[k] = v
+              if fields.get("Package") == "libtalloc":
+                  print(fields["Filename"])
+                  break
+          else:
+              raise SystemExit("libtalloc package not found")
+          PY
+          )"
+          curl -fL --retry 3 -o libtalloc.deb "$TERMUX_REPO/$TALLOC_DEB_PATH"
+          mkdir -p "$GITHUB_WORKSPACE/talloc-prefix"
+          dpkg-deb -x libtalloc.deb "$GITHUB_WORKSPACE/talloc-prefix"
+          TALLOC_INCLUDE="$(find "$GITHUB_WORKSPACE/talloc-prefix" -name talloc.h -print -quit)"
+          TALLOC_SHARED="$(find "$GITHUB_WORKSPACE/talloc-prefix" -type f -name 'libtalloc.so*' -print -quit)"
+          test -n "$TALLOC_INCLUDE"
+          test -n "$TALLOC_SHARED"
+          mkdir -p "$GITHUB_WORKSPACE/out-proot"
+          cp "$TALLOC_INCLUDE" "$GITHUB_WORKSPACE/out-proot/"
+          cp -L "$TALLOC_SHARED" "$GITHUB_WORKSPACE/out-proot/libtalloc.so"
+          file "$GITHUB_WORKSPACE/out-proot/libtalloc.so"
 
           cd "$GITHUB_WORKSPACE"
           curl -fL --retry 3 -o proot.zip https://github.com/termux/proot/archive/refs/tags/v5.1.107.104.zip
@@ -108,9 +110,8 @@ jobs:
           unzip -q proot.zip
           cd proot-5.1.107.104
           make -C src -j2 V=1 CC="$CC" LD="$CC" STRIP="$STRIP" \
-            CPPFLAGS="-D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -I. -Isrc -I$GITHUB_WORKSPACE/talloc-prefix/include -DARG_MAX=131072 -DVERSION=\\\"5.1.107.104\\\"" \
-            LDFLAGS="-L$GITHUB_WORKSPACE/talloc-prefix/lib -Wl,-Bstatic -ltalloc -Wl,-Bdynamic -Wl,-z,noexecstack"
-          mkdir -p "$GITHUB_WORKSPACE/out-proot"
+            CPPFLAGS="-D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -I. -Isrc -I$GITHUB_WORKSPACE/out-proot -DARG_MAX=131072 -DVERSION=\\\"5.1.107.104\\\"" \
+            LDFLAGS="-L$GITHUB_WORKSPACE/out-proot -ltalloc -Wl,-rpath,\\$ORIGIN -Wl,-z,noexecstack"
           cp src/proot "$GITHUB_WORKSPACE/out-proot/proot"
           chmod 755 "$GITHUB_WORKSPACE/out-proot/proot"
           file "$GITHUB_WORKSPACE/out-proot/proot"
