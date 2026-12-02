@@ -1,0 +1,72 @@
+name: Box64 ARM64 runtime
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - ".github/workflows/box64-arm64.yml"
+      - "runtime/box64/**"
+
+permissions:
+  contents: read
+
+jobs:
+  build-box64:
+    # Native ARM64 Linux runner: Box64 DynaRec is compiled for AArch64,
+    # while the smoke-test guest is a static x86_64 ELF.
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake git python3 zstd gcc-x86-64-linux-gnu
+
+      - name: Fetch pinned upstream Box64
+        env:
+          BOX64_COMMIT: d4bb630a71000b904cea9a03d9e0643cb7535be5
+        run: |
+          git clone https://github.com/ptitSeb/box64.git box64-src
+          git -C box64-src checkout "$BOX64_COMMIT"
+          test "$(git -C box64-src rev-parse HEAD)" = "$BOX64_COMMIT"
+
+      - name: Build Box64 with ARM64 DynaRec
+        run: |
+          cmake -S box64-src -B box64-build \
+            -DARM64=1 \
+            -DARM_DYNAREC=ON \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DNO_LIB_INSTALL=ON \
+            -DNO_CONF_INSTALL=ON
+          cmake --build box64-build --parallel 2
+          DESTDIR="$PWD/box64-stage" cmake --install box64-build
+          test -x box64-stage/usr/bin/box64
+          file box64-stage/usr/bin/box64
+          readelf -h box64-stage/usr/bin/box64 | grep -E "Machine:.*AArch64"
+
+      - name: Build and execute x86_64 ELF smoke test
+        run: |
+          mkdir -p box64-stage/usr/local/bin box64-stage/etc
+          x86_64-linux-gnu-gcc -static -O2 runtime/box64/elf_smoke.c \
+            -o box64-stage/usr/local/bin/pcgame-elf-smoke
+          file box64-stage/usr/local/bin/pcgame-elf-smoke
+          readelf -h box64-stage/usr/local/bin/pcgame-elf-smoke | grep -E "Machine:.*Advanced Micro Devices X86-64"
+          cp runtime/box64/box64-mediatek.box64rc box64-stage/etc/box64.box64rc
+          box64-stage/usr/bin/box64 box64-stage/usr/local/bin/pcgame-elf-smoke | tee box64-smoke.log
+          grep -q "PCGAME_BOX64_X86_64_OK" box64-smoke.log
+
+      - name: Package Linux rootfs overlay
+        run: |
+          tar --zstd -cf pcgame-box64-arm64.tar.zst -C box64-stage .
+          sha256sum pcgame-box64-arm64.tar.zst | tee pcgame-box64-arm64.tar.zst.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pcgame-box64-arm64
+          path: |
+            pcgame-box64-arm64.tar.zst
+            pcgame-box64-arm64.tar.zst.sha256
+          if-no-files-found: error
