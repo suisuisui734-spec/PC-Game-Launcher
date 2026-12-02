@@ -15,7 +15,13 @@ Java_com_pcgame_launcher_MainActivity_nativeDeviceReport(JNIEnv* env,jobject) {
   "\nGPU: "+r.gpu_name+"\nOpenGL vendor: "+r.gl_vendor+"\nOpenGL version: "+r.gl_version+
   "\nMediaTek: "+(r.mediatek_detected?"detected":"not confirmed")+
   "\nVulkan: "+(r.vulkan_available?"available":"not detected")+
-  "\nVulkan device: "+r.vulkan_device+"\nVulkan API: "+r.vulkan_api_version;
+  "\nVulkan device: "+r.vulkan_device+"\nVulkan API: "+r.vulkan_api_version+
+  "\nVulkan vendor ID: "+r.vulkan_vendor+"\nVulkan driver version: "+r.vulkan_driver+
+  "\nVK_KHR_swapchain: "+(r.vulkan_swapchain?"yes":"no")+
+  "\nTimeline semaphore: "+(r.vulkan_timeline_semaphore?"yes":"no")+
+  "\nDynamic rendering: "+(r.vulkan_dynamic_rendering?"yes":"no")+
+  "\nRelevant extensions: "+r.vulkan_extensions+
+  "\nARM Mali vendor ID: "+(r.vulkan_vendor=="0x13b5"?"detected":"not identified");
  return env->NewStringUTF(s.c_str());
 }
 extern "C" JNIEXPORT jstring JNICALL
@@ -35,6 +41,10 @@ Java_com_pcgame_launcher_MainActivity_nativeRuntimeReport(JNIEnv* env,jobject,js
   "\nWine 11: "+state(wine)+"\nBox64: "+state(box64)+"\nDXVK: "+state(dxvk)+
   "\nVKD3D-Proton: "+state(vkd3d)+"\nD3D11 backend: "+d3d11.backend+
   "\nSelection: "+d3d11.reason+
+  "\nD3D9: "+pcgame::select_graphics_backend(pcgame::GraphicsApi::Direct3D9,caps).backend+
+  "\nD3D10: "+pcgame::select_graphics_backend(pcgame::GraphicsApi::Direct3D10,caps).backend+
+  "\nD3D12: "+pcgame::select_graphics_backend(pcgame::GraphicsApi::Direct3D12,caps).backend+
+  "\nWineD3D: "+state(wined3d)+
   "\nFile presence does not prove integrity, ABI or successful execution.";
  return env->NewStringUTF(s.c_str());
 }
