@@ -328,6 +328,7 @@ class MainActivity : Activity() {
     }
 
     private fun askPayloadMetadata(uri: Uri) {
+        val format = EditText(this).apply { hint = "Format: zip, tar.xz, tar.zst, tar.gz"; setSingleLine(true) }
         val component = EditText(this).apply { hint = "ID: proot, linux-rootfs, box64, wine-11, dxvk" }
         val hash = EditText(this).apply {
             hint = "SHA-256 64 karakter"
@@ -344,6 +345,7 @@ class MainActivity : Activity() {
             .setView(panel)
             .setNegativeButton("Batal", null)
             .setPositiveButton("Verifikasi & pasang") { _, _ ->
+                val archiveFormat = format.text.toString().trim().lowercase()
                 val id = component.text.toString().trim()
                 val sha = hash.text.toString().trim()
                 output.text = "Memverifikasi checksum dan mengekstrak payload..."
