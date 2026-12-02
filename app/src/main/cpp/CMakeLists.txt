@@ -10,4 +10,12 @@ add_library(pcgame SHARED
 )
 target_include_directories(pcgame PRIVATE ../../../../native/include)
 find_library(log-lib log)
-target_link_libraries(pcgame ${log-lib})
+find_library(egl-lib EGL)
+find_library(gles-lib GLESv2)
+find_library(vulkan-lib vulkan)
+target_link_libraries(pcgame
+  ${log-lib}
+  ${egl-lib}
+  ${gles-lib}
+  ${vulkan-lib}
+)
