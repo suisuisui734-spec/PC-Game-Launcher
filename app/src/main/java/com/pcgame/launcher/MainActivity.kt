@@ -1,12 +1,15 @@
 package com.pcgame.launcher
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.net.Uri
 import java.io.File
 
 class MainActivity : Activity() {
@@ -16,73 +19,127 @@ class MainActivity : Activity() {
     private lateinit var output: TextView
     private lateinit var library: GameLibrary
     private lateinit var runtime: RuntimeLayout
+    private lateinit var installer: RuntimePayloadInstaller
+    private var pendingArchive: Uri? = null
 
-    companion object { init { System.loadLibrary("pcgame") } }
+    companion object {
+        init { System.loadLibrary("pcgame") }
+        private const val PICK_RUNTIME_ARCHIVE = 1002
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        runtime=RuntimeLayout(this)
-        library=GameLibrary(this)
-        val status=try {
+        runtime = RuntimeLayout(this)
+        library = GameLibrary(this)
+        installer = RuntimePayloadInstaller(this, runtime)
+        val status = try {
             runtime.prepare()
-            "Direktori PRoot, Linux rootfs, runtime, prefix, game, cache dan log siap."
-        } catch(e:Exception) { "Gagal menyiapkan direktori: ${e.message}" }
+            "Direktori PRoot, Linux rootfs, runtime, prefix, game, cache dan staging siap."
+        } catch (e: Exception) { "Gagal menyiapkan direktori: ${e.message}" }
 
-        output=TextView(this).apply {
-            text="PC Game Launcher\nMediaTek compatibility foundation\n\n$status"
-            textSize=15f; setPadding(24,28,24,24)
+        output = TextView(this).apply {
+            text = "PC Game Launcher\nMediaTek compatibility foundation\n\n$status"
+            textSize = 15f
+            setPadding(24, 28, 24, 24)
         }
-        val device=Button(this).apply {
-            text="Periksa hardware"
-            setOnClickListener { output.text=nativeDeviceReport() }
+        val device = Button(this).apply {
+            text = "Periksa hardware"
+            setOnClickListener { output.text = nativeDeviceReport() }
         }
-        val components=Button(this).apply {
-            text="Periksa komponen runtime"
-            setOnClickListener { output.text=nativeRuntimeReport(runtime.root.absolutePath) }
+        val components = Button(this).apply {
+            text = "Periksa komponen runtime"
+            setOnClickListener { output.text = nativeRuntimeReport(runtime.root.absolutePath) }
         }
-        val chain=Button(this).apply {
-            text="Diagnosa Android → PRoot → Box64 → Wine"
-            setOnClickListener { output.text=nativeRuntimeChainReport(runtime.root.absolutePath) }
+        val chain = Button(this).apply {
+            text = "Diagnosa Android → PRoot → Box64 → Wine"
+            setOnClickListener { output.text = nativeRuntimeChainReport(runtime.root.absolutePath) }
         }
-        val pick=Button(this).apply {
-            text="Pilih file game Windows"
-            setOnClickListener { startActivityForResult(GameLibrary.pickerIntent(),GameLibrary.PICK_GAME_REQUEST) }
-        }
-        val prefix=Button(this).apply {
-            text="Siapkan struktur prefix"
+        val install = Button(this).apply {
+            text = "Impor payload runtime ZIP"
             setOnClickListener {
-                val dir=File(runtime.prefixes,"default")
-                val ok=listOf("drive_c","dosdevices","user").all {
-                    File(dir,it).mkdirs() || File(dir,it).isDirectory
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/zip"
                 }
-                output.text=if(ok) "Struktur direktori prefix dibuat. Wine masih harus menginisialisasi prefix."
+                startActivityForResult(intent, PICK_RUNTIME_ARCHIVE)
+            }
+        }
+        val pick = Button(this).apply {
+            text = "Pilih file game Windows"
+            setOnClickListener { startActivityForResult(GameLibrary.pickerIntent(), GameLibrary.PICK_GAME_REQUEST) }
+        }
+        val prefix = Button(this).apply {
+            text = "Siapkan struktur prefix"
+            setOnClickListener {
+                val dir = File(runtime.prefixes, "default")
+                val ok = listOf("drive_c", "dosdevices", "user").all {
+                    File(dir, it).mkdirs() || File(dir, it).isDirectory
+                }
+                output.text = if (ok) "Struktur direktori dibuat. Wine masih harus menginisialisasi prefix."
                     else "Gagal membuat struktur prefix."
             }
         }
-        val content=LinearLayout(this).apply {
-            orientation=LinearLayout.VERTICAL; setPadding(20,20,20,20)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(20, 20, 20, 20)
             addView(TextView(this@MainActivity).apply {
-                text="PC GAME"; textSize=24f; setPadding(4,8,4,16)
+                text = "PC GAME"; textSize = 24f; setPadding(4, 8, 4, 16)
             })
-            addView(device); addView(components); addView(chain); addView(pick); addView(prefix); addView(output)
+            addView(device); addView(components); addView(chain)
+            addView(install); addView(pick); addView(prefix); addView(output)
         }
         setContentView(ScrollView(this).apply { addView(content) })
         refreshSelection()
     }
 
-    @Deprecated("Deprecated Android callback retained for broad device compatibility")
-    override fun onActivityResult(requestCode:Int,resultCode:Int,data:android.content.Intent?) {
-        super.onActivityResult(requestCode,resultCode,data)
-        if(requestCode==GameLibrary.PICK_GAME_REQUEST && resultCode==RESULT_OK) {
-            val uri:Uri=data?.data ?: return
-            val flags=data.flags and android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-            try { contentResolver.takePersistableUriPermission(uri,flags) } catch(_:SecurityException) { }
-            library.remember(uri,uri.lastPathSegment ?: "Selected Windows executable")
-            output.text="File dipilih: ${library.selectedName()}\nURI tersimpan; file belum diimpor ke direktori game atau dijalankan."
+    private fun askPayloadMetadata(uri: Uri) {
+        val component = EditText(this).apply { hint = "ID: proot, linux-rootfs, box64, wine-11, dxvk" }
+        val hash = EditText(this).apply {
+            hint = "SHA-256 64 karakter"
+            setSingleLine(true)
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(36, 12, 36, 0)
+            addView(component); addView(hash)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Verifikasi payload ZIP")
+            .setMessage("Masukkan ID komponen dan SHA-256 dari sumber rilis tepercaya. Jangan gunakan hash contoh.")
+            .setView(panel)
+            .setNegativeButton("Batal", null)
+            .setPositiveButton("Verifikasi & pasang") { _, _ ->
+                val id = component.text.toString().trim()
+                val sha = hash.text.toString().trim()
+                output.text = "Memverifikasi checksum dan mengekstrak payload..."
+                Thread {
+                    val result = installer.installZip(uri, id, sha)
+                    runOnUiThread { output.text = result.message }
+                }.start()
+            }
+            .show()
+    }
+
+    @Deprecated("Deprecated callback retained for broad device compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        if (requestCode == PICK_RUNTIME_ARCHIVE) {
+            pendingArchive = uri
+            askPayloadMetadata(uri)
+            return
+        }
+        if (requestCode == GameLibrary.PICK_GAME_REQUEST) {
+            val flags = data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
+            try { contentResolver.takePersistableUriPermission(uri, flags) } catch (_: SecurityException) { }
+            library.remember(uri, uri.lastPathSegment ?: "Selected Windows executable")
+            output.text = "File dipilih: ${library.selectedName()}\nFile belum diimpor ke direktori game."
         }
     }
+
     private fun refreshSelection() {
-        if(library.selectedUri()!=null)
-            output.text="Game tersimpan: ${library.selectedName()}\nBelum diimpor atau dijalankan."
+        if (library.selectedUri() != null)
+            output.text = "Game tersimpan: ${library.selectedName()}\nBelum diimpor atau dijalankan."
     }
 }
