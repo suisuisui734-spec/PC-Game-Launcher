@@ -13,7 +13,7 @@ class GameSessionManager(private val layout: RuntimeLayout) {
         val proot = File(layout.bin, "proot")
         if (!proot.canExecute()) return LaunchResult(false, "PRoot ARM64 belum tersedia.")
         if (!File(layout.rootfs, "usr/bin/box64-runtime/box64").isFile) return LaunchResult(false, "Box64 belum tersedia.")
-        if (!File(layout.rootfs, "opt/wine/bin/wine64").isFile) return LaunchResult(false, "Wine 11 belum tersedia.")
+        if (!File(layout.rootfs, "opt/wine/bin/wine").isFile) return LaunchResult(false, "Wine 11 belum tersedia.")
         if (!game.executable.isFile) return LaunchResult(false, "Executable game tidak ditemukan.")
         val prefix = File(layout.prefixes, game.id)
         if (!File(prefix, "system.reg").isFile) return LaunchResult(false, "Prefix game belum dibuat.")
@@ -34,7 +34,7 @@ class GameSessionManager(private val layout: RuntimeLayout) {
             "-b", prefix.absolutePath + ":/pcgame-prefix",
             "-b", layout.games.absolutePath + ":/pcgame-games",
             "-w", guestWorkingDirectory,
-            "/usr/bin/box64-runtime/box64", "/opt/wine/bin/wine64",
+            "/usr/bin/box64-runtime/box64", "/opt/wine/bin/wine",
             "explorer", "/desktop=PCGame," + profile.width + "x" + profile.height, guestGame
         )
         return try {
@@ -45,7 +45,7 @@ class GameSessionManager(private val layout: RuntimeLayout) {
                 environment()["WINEPREFIX"] = "/pcgame-prefix"
                 environment()["WINEARCH"] = "win64"
                 environment()["WINEDEBUG"] = "-all"
-                environment()["BOX64_DYNAREC"] = "1"
+                environment()["BOX64_LD_LIBRARY_PATH"] = "/opt/wine/lib/box64:/opt/wine/lib/wine/x86_64-unix:/opt/wine/lib64"\n                environment()["BOX64_DYNAREC"] = "1"
                 environment()["BOX64_DYNACACHE"] = "1"
                 environment()["BOX64_RCFILE"] = "/usr/bin/box64-runtime/box64-mediatek.box64rc"
                 environment()["PCGAME_GRAPHICS_PROFILE"] = profile.graphics
