@@ -11,7 +11,7 @@ class GameProfiles(context: Context) {
  fun load(id: String): GameProfile {
   val f = profileFile(id)
   if (!f.isFile) return GameProfile()
-  return try { val j=JSONObject(f.readText()); GameProfile(j.optInt("width",1280).coerceIn(640,3840),j.optInt("height",720).coerceIn(480,2160),j.optString("graphics","auto").takeIf { it in setOf("auto","dxvk","wined3d") } ?: "auto",j.optString("controls","touch-default").takeIf { it in setOf("touch-default","keyboard-mouse","gamepad") } ?: "touch-default") } catch (_:Exception) { GameProfile() }
+  return try { val j=JSONObject(f.readText()); GameProfile(j.optInt("width",1280).coerceIn(640,3840),j.optInt("height",720).coerceIn(480,2160),j.optString("graphics","auto").takeIf { it in setOf("auto","dxvk","vkd3d","dxvk-vkd3d","wined3d") } ?: "auto",j.optString("controls","touch-default").takeIf { it in setOf("touch-default","keyboard-mouse","gamepad") } ?: "touch-default") } catch (_:Exception) { GameProfile() }
  }
  fun save(id: String,p: GameProfile) {
   val f=profileFile(id); check(f.parentFile?.exists()==true || f.parentFile?.mkdirs()==true)
