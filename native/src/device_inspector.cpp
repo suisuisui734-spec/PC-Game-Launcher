@@ -7,7 +7,9 @@
 #include <vulkan/vulkan.h>
 #endif
 
-#include <algorithm>\n#include <cstdio>\n#include <vector>
+#include <algorithm>
+#include <cstdio>
+#include <vector>
 #include <cctype>
 #include <string>
 
