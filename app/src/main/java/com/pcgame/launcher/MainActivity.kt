@@ -177,7 +177,7 @@ class MainActivity : Activity() {
             setOnClickListener {
                 val entries = library.games()
                 if (entries.isEmpty()) output.text = "Library masih kosong."
-                else AlertDialog.Builder(this)
+                else AlertDialog.Builder(this@MainActivity)
                     .setTitle("Pilih game")
                     .setItems(entries.map { it.name + if (sessions.isRunning(it.id)) " — RUNNING" else "" }.toTypedArray()) { _, which ->
                         library.select(entries[which].id)
@@ -328,7 +328,7 @@ class MainActivity : Activity() {
             setPadding(36, 12, 36, 0)
             addView(component); addView(hash)
         }
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this@MainActivity)
             .setTitle("Verifikasi payload ZIP")
             .setMessage("Masukkan ID komponen dan SHA-256 dari sumber rilis tepercaya. Jangan gunakan hash contoh.")
             .setView(panel)
@@ -384,12 +384,12 @@ class MainActivity : Activity() {
             addView(TextView(this@MainActivity).apply { text = "Resolusi desktop virtual" })
             addView(resolution)
         }
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this@MainActivity)
             .setTitle("Profil: " + game.name)
             .setView(panel)
             .setNeutralButton("Grafis") { _, _ ->
                 val choices = arrayOf("Auto", "DXVK (butuh payload)", "WineD3D (butuh integrasi)")
-                AlertDialog.Builder(this).setTitle("Preferensi grafis")
+                AlertDialog.Builder(this@MainActivity).setTitle("Preferensi grafis")
                     .setItems(choices) { _, which ->
                         val value = listOf("auto", "dxvk", "wined3d")[which]
                         profiles.save(game.id, current.copy(graphics = value))
@@ -406,7 +406,7 @@ class MainActivity : Activity() {
                 } else {
                     profiles.save(game.id, current.copy(width = w, height = h))
                     val choices = arrayOf("Touch default", "Keyboard + mouse", "Gamepad")
-                    AlertDialog.Builder(this).setTitle("Preset kontrol")
+                    AlertDialog.Builder(this@MainActivity).setTitle("Preset kontrol")
                         .setItems(choices) { _, which ->
                             val value = listOf("touch-default", "keyboard-mouse", "gamepad")[which]
                             profiles.save(game.id, profiles.load(game.id).copy(controls = value))
