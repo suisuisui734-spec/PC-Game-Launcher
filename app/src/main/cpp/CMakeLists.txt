@@ -5,6 +5,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_library(pcgame SHARED
   native_bridge.cpp
   ../../../../native/src/device_inspector.cpp
+  ../../../../native/src/graphics_selector.cpp
   ../../../../native/src/runtime_plan.cpp
   ../../../../native/src/deployment.cpp
 )
