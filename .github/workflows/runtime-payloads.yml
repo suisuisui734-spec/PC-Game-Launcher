@@ -105,7 +105,7 @@ jobs:
           cd proot-5.1.107.104
           make -C src -j2 V=1 CC="$CC" LD="$CC" STRIP="$STRIP" \
             CPPFLAGS="-D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -I. -Isrc -I$GITHUB_WORKSPACE/out-proot -DARG_MAX=131072 -DVERSION=\\\"5.1.107.104\\\"" \
-            LDFLAGS="-L$GITHUB_WORKSPACE/out-proot -ltalloc -Wl,-rpath,\\$ORIGIN -Wl,-z,noexecstack"
+            LDFLAGS="-L$GITHUB_WORKSPACE/out-proot -ltalloc -Wl,-rpath,\$ORIGIN -Wl,-z,noexecstack"
           cp src/proot "$GITHUB_WORKSPACE/out-proot/proot"
           chmod 755 "$GITHUB_WORKSPACE/out-proot/proot"
           file "$GITHUB_WORKSPACE/out-proot/proot"
