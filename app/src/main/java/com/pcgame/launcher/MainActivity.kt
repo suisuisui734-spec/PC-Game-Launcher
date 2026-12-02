@@ -1,29 +1,53 @@
 package com.pcgame.launcher
+
 import android.app.Activity
 import android.os.Bundle
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
+import java.io.File
 
 class MainActivity : Activity() {
     private external fun nativeDeviceReport(): String
-    companion object { init { System.loadLibrary("pcgame") } }
+    private external fun nativeRuntimeReport(rootPath: String): String
+
+    companion object {
+        init { System.loadLibrary("pcgame") }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         val output = TextView(this).apply {
-            text = "PC Game Launcher\nMediaTek-focused compatibility foundation\n\nPress the button to inspect this device."
-            textSize = 18f
-            setPadding(28, 40, 28, 24)
+            text = "PC Game Launcher\nMediaTek compatibility engine\n\nPilih pemeriksaan."
+            textSize = 15f
+            setPadding(24, 28, 24, 24)
         }
-        val inspect = Button(this).apply {
-            text = "Periksa perangkat"
+        val deviceButton = Button(this).apply {
+            text = "Periksa hardware"
             setOnClickListener { output.text = nativeDeviceReport() }
         }
-        setContentView(LinearLayout(this).apply {
+        val runtimeButton = Button(this).apply {
+            text = "Periksa komponen runtime"
+            setOnClickListener {
+                val runtimeRoot = File(filesDir, "runtime")
+                runtimeRoot.mkdirs()
+                output.text = nativeRuntimeReport(runtimeRoot.absolutePath)
+            }
+        }
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24,24,24,24)
+            setPadding(20, 20, 20, 20)
+            addView(TextView(this@MainActivity).apply {
+                text = "PC GAME"
+                textSize = 24f
+                setPadding(4, 8, 4, 16)
+            })
+            addView(deviceButton)
+            addView(runtimeButton)
             addView(output)
-            addView(inspect)
-        })
+        }
+        setContentView(ScrollView(this).apply { addView(content) })
     }
 }
