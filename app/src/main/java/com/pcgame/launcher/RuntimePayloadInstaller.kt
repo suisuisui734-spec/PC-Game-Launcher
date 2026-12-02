@@ -5,6 +5,7 @@ import android.net.Uri
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.RandomAccessFile
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.zip.ZipInputStream
@@ -15,8 +16,8 @@ import com.github.luben.zstd.ZstdInputStream
 import android.system.Os
 
 /**
- * Installs user-supplied ZIP payloads only after SHA-256 verification.
- * ZIP entries are written as regular files; archive symlinks are never created.
+ * Installs runtime archives only after SHA-256, path-safety and component-layout checks.
+ * TAR symlinks are retained safely inside the staged guest root filesystem.
  */
 class RuntimePayloadInstaller(private val context: Context, private val layout: RuntimeLayout) {
     data class Result(val installed: Boolean, val message: String)
@@ -95,6 +96,7 @@ class RuntimePayloadInstaller(private val context: Context, private val layout: 
                 "tar.gz", "tgz" -> extractTar(archive, unpacked, "tar.gz")
                 else -> error("Format arsip tidak didukung: $format")
             }
+            verifyPayload(target.id, unpacked)
 
             val parent = target.directory.parentFile ?: error("Direktori target tidak valid.")
             check(parent.exists() || parent.mkdirs()) { "Tidak dapat membuat direktori target." }
@@ -113,6 +115,67 @@ class RuntimePayloadInstaller(private val context: Context, private val layout: 
             archive.delete()
             deleteTree(stage)
             if (backup.exists() && !target.directory.exists()) backup.renameTo(target.directory)
+        }
+    }
+
+
+    private fun verifyPayload(component: String, root: File) {
+        when (component) {
+            "proot" -> verifyElf(File(root, "proot"), 183, "PRoot harus berupa ELF Android ARM64.")
+            "linux-rootfs" -> {
+                check(File(root, "bin/sh").isFile) { "Rootfs tidak memiliki /bin/sh." }
+                check(File(root, "etc/os-release").isFile) { "Rootfs tidak memiliki /etc/os-release." }
+            }
+            "box64" -> {
+                verifyElf(File(root, "box64"), 183, "Box64 harus berupa ELF Linux AArch64.")
+                verifyElf(File(root, "pcgame-elf-smoke"), 62, "Fixture harus berupa ELF x86_64.")
+                check(File(root, "box64-mediatek.box64rc").isFile) { "Profil Box64 MediaTek tidak ditemukan." }
+            }
+            "wine-11" -> {
+                verifyElf(File(root, "bin/wine"), 62, "Wine harus berupa ELF Linux x86_64.")
+                check(File(root, "bin/wine64").exists()) { "Symlink kompatibilitas wine64 tidak ditemukan." }
+                check(File(root, "lib/box64/ld-linux-x86-64.so.2").isFile) {
+                    "Dynamic loader x86_64 untuk Box64 tidak ditemukan."
+                }
+            }
+            "dxvk" -> {
+                verifyPeX64(File(root, "x64/d3d11.dll"))
+                verifyPeX64(File(root, "x64/dxgi.dll"))
+            }
+            "vkd3d-proton" -> verifyPeX64(File(root, "x64/d3d12.dll"))
+            else -> Unit
+        }
+    }
+
+    private fun verifyElf(file: File, expectedMachine: Int, message: String) {
+        if (!file.isFile) error("Payload tidak lengkap: ${file.relativeToOrSelf(file.parentFile ?: file)}")
+        RandomAccessFile(file, "r").use { raf ->
+            if (raf.length() < 20 || raf.readUnsignedByte() != 0x7f ||
+                raf.readUnsignedByte() != 0x45 || raf.readUnsignedByte() != 0x4c ||
+                raf.readUnsignedByte() != 0x46) error(message)
+            raf.seek(18)
+            val machine = raf.readUnsignedByte() or (raf.readUnsignedByte() shl 8)
+            if (machine != expectedMachine) error(message)
+        }
+    }
+
+    private fun verifyPeX64(file: File) {
+        if (!file.isFile) error("DLL grafis tidak ditemukan: ${file.name}")
+        RandomAccessFile(file, "r").use { raf ->
+            if (raf.length() < 64 || raf.readUnsignedByte() != 0x4d || raf.readUnsignedByte() != 0x5a)
+                error("DLL bukan file PE: ${file.name}")
+            raf.seek(0x3c)
+            val peOffset = raf.readUnsignedByte() or (raf.readUnsignedByte() shl 8) or
+                (raf.readUnsignedByte() shl 16) or (raf.readUnsignedByte() shl 24)
+            if (peOffset < 0 || peOffset + 6 > raf.length()) error("Header PE tidak valid: ${file.name}")
+            raf.seek(peOffset.toLong())
+            val signature = ByteArray(4)
+            raf.readFully(signature)
+            if (signature[0] != 0x50.toByte() || signature[1] != 0x45.toByte() ||
+                signature[2] != 0.toByte() || signature[3] != 0.toByte())
+                error("Signature PE tidak valid: ${file.name}")
+            val machine = raf.readUnsignedByte() or (raf.readUnsignedByte() shl 8)
+            if (machine != 0x8664) error("DLL bukan PE x86_64: ${file.name}")
         }
     }
 
