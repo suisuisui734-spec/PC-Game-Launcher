@@ -7,7 +7,7 @@
 #include <vulkan/vulkan.h>
 #endif
 
-#include <algorithm>
+#include <algorithm>\n#include <cstdio>\n#include <vector>
 #include <cctype>
 #include <string>
 
@@ -85,6 +85,40 @@ void probe_vulkan(DeviceReport& report) {
                 std::to_string(VK_VERSION_MAJOR(properties.apiVersion)) + "." +
                 std::to_string(VK_VERSION_MINOR(properties.apiVersion)) + "." +
                 std::to_string(VK_VERSION_PATCH(properties.apiVersion));
+            report.vulkan_driver = std::to_string(properties.driverVersion);
+            report.vulkan_vendor = "0x";
+            char vendorHex[16] = {};
+            std::snprintf(vendorHex, sizeof(vendorHex), "%04x", properties.vendorID);
+            report.vulkan_vendor += vendorHex;
+
+            uint32_t extensionCount = 0;
+            if (vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extensionCount, nullptr) == VK_SUCCESS) {
+                std::vector<VkExtensionProperties> extensions(extensionCount);
+                if (vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extensionCount, extensions.data()) == VK_SUCCESS) {
+                    bool timeline = false;
+                    bool dynamicRendering = false;
+                    std::string names;
+                    for (const auto& ext : extensions) {
+                        const std::string name(ext.extensionName);
+                        if (name == VK_KHR_SWAPCHAIN_EXTENSION_NAME) report.vulkan_swapchain = true;
+                        if (name == "VK_KHR_timeline_semaphore") timeline = true;
+                        if (name == "VK_KHR_dynamic_rendering") dynamicRendering = true;
+                        if (name == "VK_KHR_get_physical_device_properties2" ||
+                            name == VK_KHR_SWAPCHAIN_EXTENSION_NAME ||
+                            name == "VK_KHR_timeline_semaphore" ||
+                            name == "VK_KHR_dynamic_rendering" ||
+                            name == "VK_KHR_maintenance1" ||
+                            name == "VK_KHR_maintenance2" ||
+                            name == "VK_KHR_maintenance3") {
+                            if (!names.empty()) names += ", ";
+                            names += name;
+                        }
+                    }
+                    report.vulkan_timeline_semaphore = timeline;
+                    report.vulkan_dynamic_rendering = dynamicRendering;
+                    report.vulkan_extensions = names.empty() ? "no relevant extensions reported" : names;
+                }
+            }
             if (report.gpu_name == "unavailable") report.gpu_name = properties.deviceName;
         }
     }
