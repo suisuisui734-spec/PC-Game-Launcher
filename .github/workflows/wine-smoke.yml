@@ -1,0 +1,40 @@
+name: Wine Windows PE smoke fixture
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - ".github/workflows/wine-smoke.yml"
+      - "runtime/wine11/**"
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-pe-smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MinGW cross compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-x86-64 zip
+
+      - name: Compile Windows x86_64 PE smoke app
+        run: |
+          mkdir -p smoke-package
+          x86_64-w64-mingw32-gcc -O2 -Wall -Wextra runtime/wine11/windows_smoke.c -o smoke-package/pcgame-wine-smoke.exe
+          file smoke-package/pcgame-wine-smoke.exe
+          x86_64-w64-mingw32-objdump -f smoke-package/pcgame-wine-smoke.exe | grep -q "pei-x86-64"
+          (cd smoke-package && zip -9 "$GITHUB_WORKSPACE/pcgame-wine-smoke.zip" pcgame-wine-smoke.exe)
+          sha256sum pcgame-wine-smoke.zip | tee pcgame-wine-smoke.zip.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pcgame-wine-smoke
+          path: |
+            pcgame-wine-smoke.zip
+            pcgame-wine-smoke.zip.sha256
+          if-no-files-found: error
