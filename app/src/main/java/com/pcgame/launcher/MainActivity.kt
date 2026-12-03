@@ -163,7 +163,7 @@ class MainActivity : Activity() {
             }
         }
         val install = Button(this).apply {
-            text = "Impor payload runtime ZIP"
+            text = "Impor payload runtime"
             setOnClickListener {
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
