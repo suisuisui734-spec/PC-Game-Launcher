@@ -213,7 +213,7 @@ class MainActivity : Activity() {
                     .setTitle("Pilih game")
                     .setItems(entries.map { it.name + if (sessions.isRunning(it.id)) " — RUNNING" else "" }.toTypedArray()) { _, which ->
                         library.select(entries[which].id)
-                        output.text = "Container terpilih: " + entries[which].name + "\\nID: " + entries[which].id
+                        output.text = "Container terpilih: " + entries[which].name + "\nID: " + entries[which].id
                     }.show()
             }
         }
@@ -230,7 +230,7 @@ class MainActivity : Activity() {
                     output.text = "Membuat container Wine terpisah untuk " + game.name + "..."
                     Thread {
                         val result = wineRuntime.initializePrefix(game.id)
-                        runOnUiThread { output.text = (if (result.ok) "CONTAINER SIAP" else "CONTAINER GAGAL") + "\\n" + result.output }
+                        runOnUiThread { output.text = (if (result.ok) "CONTAINER SIAP" else "CONTAINER GAGAL") + "\n" + result.output }
                     }.start()
                 }
             }
@@ -248,7 +248,7 @@ class MainActivity : Activity() {
                         val prefixResult = if (prefixReady) null else wineRuntime.initializePrefix(game.id)
                         runOnUiThread {
                             if (prefixResult != null && !prefixResult.ok) {
-                                output.text = "Pembuatan prefix otomatis gagal.\\n" + prefixResult.output
+                                output.text = "Pembuatan prefix otomatis gagal.\n" + prefixResult.output
                             } else {
                                 val result = sessions.launch(game, profiles.load(game.id))
                                 output.text = result.message
@@ -594,7 +594,7 @@ class MainActivity : Activity() {
                         }
                     }
                 } catch (e: Exception) {
-                    runOnUiThread { output.text = "IMPORT FOLDER GAGAL\\n" + (e.message ?: "Kesalahan tidak diketahui") }
+                    runOnUiThread { output.text = "IMPORT FOLDER GAGAL\n" + (e.message ?: "Kesalahan tidak diketahui") }
                 }
             }.start()
             return
