@@ -305,52 +305,140 @@ class MainActivity : Activity() {
         }
         fun sectionHeader(label: String) = TextView(this).apply {
             text = label
-            textSize = 17f
+            textSize = 12f
+            letterSpacing = 0.12f
+            setTextColor(android.graphics.Color.rgb(133, 153, 184))
             setTypeface(null, android.graphics.Typeface.BOLD)
-            setPadding(4, 22, 4, 8)
+            setPadding(4, 20, 4, 10)
         }
+        fun card(): LinearLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(16, 14, 16, 16)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(android.graphics.Color.rgb(20, 29, 48))
+                cornerRadius = 22f
+                setStroke(1, android.graphics.Color.rgb(39, 54, 79))
+            }
+            elevation = 2f
+        }
+        fun styleAction(button: Button, primary: Boolean = false) {
+            button.isAllCaps = false
+            button.textSize = 14f
+            button.setTypeface(null, android.graphics.Typeface.BOLD)
+            button.setTextColor(if (primary) android.graphics.Color.rgb(7, 20, 34) else android.graphics.Color.rgb(222, 233, 247))
+            button.background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(if (primary) android.graphics.Color.rgb(70, 211, 190) else android.graphics.Color.rgb(31, 44, 66))
+                cornerRadius = 15f
+                if (!primary) setStroke(1, android.graphics.Color.rgb(52, 70, 99))
+            }
+            button.minHeight = 50
+            button.setPadding(16, 10, 16, 10)
+            button.stateListAnimator = null
+        }
+        val allActions = listOf(
+            pickFolder, pick, libraryButton, profileButton, createGamePrefix, launchGame,
+            stopGame, removeGame, installEmbedded, device, components, chain,
+            mediatekOptimization, linuxShell, box64Smoke, wineTest, winePeTest,
+            inputReport, audioTest
+        )
+        allActions.forEach { styleAction(it, it === launchGame || it === pickFolder) }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(20, 16, 20, 24)
-            addView(TextView(this@MainActivity).apply {
-                text = "PC GAME"
-                textSize = 28f
-                setTypeface(null, android.graphics.Typeface.BOLD)
-                setPadding(4, 8, 4, 4)
+            setPadding(18, 22, 18, 28)
+            setBackgroundColor(android.graphics.Color.rgb(10, 15, 27))
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(6, 8, 6, 18)
+                addView(TextView(this@MainActivity).apply {
+                    text = "PC GAME"
+                    textSize = 30f
+                    letterSpacing = 0.08f
+                    setTextColor(android.graphics.Color.rgb(238, 245, 255))
+                    setTypeface(null, android.graphics.Typeface.BOLD)
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = "MEDIATEK EDITION  •  ARM64 WINDOWS GAMING"
+                    textSize = 10f
+                    letterSpacing = 0.12f
+                    setTextColor(android.graphics.Color.rgb(76, 215, 195))
+                    setPadding(2, 5, 2, 8)
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = "Jalankan koleksi game PC dalam lingkungan Wine + Box64 yang dirancang untuk Android MediaTek."
+                    textSize = 14f
+                    setTextColor(android.graphics.Color.rgb(164, 180, 203))
+                    setLineSpacing(3f, 1f)
+                })
             })
-            addView(TextView(this@MainActivity).apply {
-                text = "Emulator Windows ARM64 • MediaTek / Mali"
-                textSize = 13f
-                setPadding(4, 0, 4, 16)
+            addView(sectionHeader("LIBRARY GAME"))
+            addView(card().apply {
+                addView(TextView(this@MainActivity).apply {
+                    text = "Kelola koleksi"
+                    textSize = 17f
+                    setTextColor(android.graphics.Color.WHITE)
+                    setTypeface(null, android.graphics.Typeface.BOLD)
+                    setPadding(2, 0, 2, 10)
+                })
+                addView(pickFolder)
+                addView(pick)
+                addView(libraryButton)
+                addView(profileButton)
             })
-            addView(sectionHeader("GAME LIBRARY"))
-            addView(pickFolder)
-            addView(pick)
-            addView(libraryButton)
-            addView(profileButton)
-            addView(sectionHeader("CONTAINER & GAME"))
-            addView(createGamePrefix)
-            addView(launchGame)
-            addView(stopGame)
-            addView(removeGame)
-            addView(sectionHeader("RUNTIME BAWAAN"))
-            addView(installEmbedded)
-            addView(sectionHeader("STATUS & DIAGNOSTIK"))
-            addView(device)
-            addView(components)
-            addView(chain)
-            addView(mediatekOptimization)
-            addView(linuxShell)
-            addView(box64Smoke)
-            addView(wineTest)
-            addView(winePeTest)
+            addView(sectionHeader("CONTAINER & SESSION"))
+            addView(card().apply {
+                addView(TextView(this@MainActivity).apply {
+                    text = "Container per game"
+                    textSize = 17f
+                    setTextColor(android.graphics.Color.WHITE)
+                    setTypeface(null, android.graphics.Typeface.BOLD)
+                    setPadding(2, 0, 2, 10)
+                })
+                addView(createGamePrefix)
+                addView(launchGame)
+                addView(stopGame)
+                addView(removeGame)
+            })
+            addView(sectionHeader("RUNTIME ENGINE"))
+            addView(card().apply {
+                addView(TextView(this@MainActivity).apply {
+                    text = "PRoot  •  Linux ARM64  •  Box64  •  Wine 11"
+                    textSize = 13f
+                    setTextColor(android.graphics.Color.rgb(180, 198, 221))
+                    setPadding(2, 2, 2, 12)
+                })
+                addView(installEmbedded)
+            })
+            addView(sectionHeader("DIAGNOSTIK"))
+            addView(card().apply {
+                addView(device)
+                addView(components)
+                addView(chain)
+                addView(mediatekOptimization)
+                addView(linuxShell)
+                addView(box64Smoke)
+                addView(wineTest)
+                addView(winePeTest)
+            })
             addView(sectionHeader("INPUT & AUDIO"))
-            addView(inputReport)
-            addView(touchControls)
-            addView(audioTest)
-            addView(output)
+            addView(card().apply {
+                addView(inputReport)
+                addView(touchControls)
+                addView(audioTest)
+            })
+            addView(sectionHeader("STATUS & LOG"))
+            addView(card().apply {
+                output.textSize = 13f
+                output.setTextColor(android.graphics.Color.rgb(188, 205, 228))
+                output.setPadding(4, 4, 4, 4)
+                output.setMinHeight(88)
+                addView(output)
+            })
         }
-        setContentView(ScrollView(this).apply { addView(content) })
+        setContentView(ScrollView(this).apply {
+            setBackgroundColor(android.graphics.Color.rgb(10, 15, 27))
+            isFillViewport = true
+            addView(content)
+        })
         refreshSelection()
         // The APK is self-contained: install its embedded runtime automatically
         // on first launch instead of requiring users to discover a setup button.
