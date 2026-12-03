@@ -65,7 +65,7 @@ class GameSessionManager(private val layout: RuntimeLayout) {
                 try {
                     val exitCode = process.waitFor()
                     if (exitCode != 0) {
-                        logFile.appendText("\\nPC GAME PROCESS EXIT CODE: $exitCode\\n")
+                        logFile.appendText("\nPC GAME PROCESS EXIT CODE: $exitCode\n")
                     }
                 } catch (_: InterruptedException) {
                     Thread.currentThread().interrupt()
@@ -76,9 +76,9 @@ class GameSessionManager(private val layout: RuntimeLayout) {
             if (!process.isAlive) {
                 processes.remove(game.id, process)
                 val details = logFile.takeIf { it.isFile }?.readText()?.takeLast(5000).orEmpty()
-                LaunchResult(false, "Game langsung berhenti saat startup. Log: ${logFile.absolutePath}\\n$details")
+                LaunchResult(false, "Game langsung berhenti saat startup. Log: ${logFile.absolutePath}\n$details")
             } else {
-                LaunchResult(true, "Container ${game.name} dimulai melalui Wine 11 + Box64.\\nLog: ${logFile.absolutePath}")
+                LaunchResult(true, "Container ${game.name} dimulai melalui Wine 11 + Box64.\nLog: ${logFile.absolutePath}")
             }
         } catch (e: Exception) {
             LaunchResult(false, "Gagal memulai game: " + (e.message ?: e.javaClass.simpleName))
