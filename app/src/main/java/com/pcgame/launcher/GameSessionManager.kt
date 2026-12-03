@@ -15,7 +15,7 @@ class GameSessionManager(private val layout: RuntimeLayout) {
         if (!File(layout.rootfs, "usr/bin/box64-runtime/box64").isFile) return LaunchResult(false, "Box64 belum tersedia.")
         if (!File(layout.rootfs, "opt/wine/bin/wine").isFile) return LaunchResult(false, "Wine 11 belum tersedia.")
         if (!game.executable.isFile) return LaunchResult(false, "Executable game tidak ditemukan.")
-        val prefix = File(layout.prefixes, game.id)
+        val prefix = File(layout.prefixes, container?.id ?: game.id)
         if (!File(prefix, "system.reg").isFile) return LaunchResult(false, "Prefix game belum dibuat.")
         val graphics = configureGraphics(prefix, container?.graphics ?: profile.graphics)
         if (!graphics.ok) return LaunchResult(false, graphics.message)
