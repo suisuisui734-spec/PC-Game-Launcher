@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pcgame-runtime-payloads-${{ github.ref }}
+  group: pcgame-runtime-payloads-retry-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
