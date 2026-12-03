@@ -60,12 +60,20 @@ class GameSessionManager(private val layout: RuntimeLayout) {
                     graphics.dllOverrides?.let { environment()["WINEDLLOVERRIDES"] = it }
                     environment()["PCGAME_CONTROL_PROFILE"] = profile.controls
                 }.start()
+            // Give Wine/Box64 a short startup window. A successful ProcessBuilder.start()
+            // alone does not prove that the guest process survived initialization.
+            if (process.waitFor(3, TimeUnit.SECONDS)) {
+                val exitCode = process.exitValue()
+                val details = logFile.takeIf { it.isFile }?.readText()?.takeLast(5000).orEmpty()
+                logFile.appendText("\\nPC GAME STARTUP EXIT CODE: $exitCode\\n")
+                return LaunchResult(false, "Game berhenti saat pemeriksaan startup (exit code $exitCode).\\nLog: ${logFile.absolutePath}\\n$details")
+            }
             processes[game.id] = process
             Thread {
                 try {
                     val exitCode = process.waitFor()
                     if (exitCode != 0) {
-                        logFile.appendText("\nPC GAME PROCESS EXIT CODE: $exitCode\n")
+                        logFile.appendText("\\nPC GAME PROCESS EXIT CODE: $exitCode\\n")
                     }
                 } catch (_: InterruptedException) {
                     Thread.currentThread().interrupt()
@@ -73,13 +81,7 @@ class GameSessionManager(private val layout: RuntimeLayout) {
                     processes.remove(game.id, process)
                 }
             }.apply { name = "pcgame-watch-" + game.id.take(8); isDaemon = true; start() }
-            if (!process.isAlive) {
-                processes.remove(game.id, process)
-                val details = logFile.takeIf { it.isFile }?.readText()?.takeLast(5000).orEmpty()
-                LaunchResult(false, "Game langsung berhenti saat startup. Log: ${logFile.absolutePath}\n$details")
-            } else {
-                LaunchResult(true, "Container ${game.name} dimulai melalui Wine 11 + Box64.\nLog: ${logFile.absolutePath}")
-            }
+            LaunchResult(true, "Proses container ${game.name} masih aktif setelah pemeriksaan startup 3 detik.\\nLog: ${logFile.absolutePath}")
         } catch (e: Exception) {
             LaunchResult(false, "Gagal memulai game: " + (e.message ?: e.javaClass.simpleName))
         }
