@@ -154,6 +154,31 @@ class GameLibrary(private val context: Context) {
         }?.sortedBy { it.name.lowercase() } ?: emptyList()
     }
 
+    /** Returns every PE executable inside an imported game directory. */
+    fun executables(id: String): List<File> {
+        val dir = File(gamesRoot, id).canonicalFile
+        require(dir.path.startsWith(gamesRoot.canonicalFile.path + File.separator)) {
+            "ID game tidak valid."
+        }
+        if (!dir.isDirectory) return emptyList()
+        return dir.walkTopDown().filter { file ->
+            file.isFile && file.extension.equals("exe", ignoreCase = true) &&
+                try { file.canonicalPath.startsWith(dir.path + File.separator) } catch (_: Exception) { false }
+        }.sortedBy { it.relativeTo(dir).invariantSeparatorsPath.lowercase() }.toList()
+    }
+
+    /** Sets the actual game executable chosen by the user, not merely the first EXE found. */
+    fun setExecutable(id: String, executable: File): GameEntry {
+        val dir = File(gamesRoot, id).canonicalFile
+        val candidate = executable.canonicalFile
+        require(candidate.isFile && candidate.extension.equals("exe", ignoreCase = true) &&
+            candidate.path.startsWith(dir.path + File.separator)) {
+            "Executable harus berupa file .exe di dalam folder game yang diimpor."
+        }
+        File(dir, "game.executable-source").writeText(candidate.relativeTo(dir).invariantSeparatorsPath)
+        return game(id) ?: error("Game tidak ditemukan setelah executable dipilih.")
+    }
+
     fun game(id: String): GameEntry? = games().firstOrNull { it.id == id }
     fun selectedId(): String? = prefs.getString("selected_game_id", null)
     fun select(id: String) { if (game(id) != null) prefs.edit().putString("selected_game_id", id).apply() }
