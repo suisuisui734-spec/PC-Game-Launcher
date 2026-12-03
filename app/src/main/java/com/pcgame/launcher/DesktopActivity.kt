@@ -61,7 +61,7 @@ class DesktopActivity : Activity() {
                     }
                 }
                 override fun afterTextChanged(s: Editable?) {
-                    if ((s?.length ?: 0) > 128) s?.delete(0, (s.length - 128))
+                    s?.let { if (it.length > 128) it.delete(0, it.length - 128) }
                 }
             })
         }
