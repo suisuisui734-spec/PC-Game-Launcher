@@ -4,6 +4,8 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
+import android.provider.OpenableColumns
+import org.json.JSONObject
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -37,7 +39,13 @@ class MainActivity : Activity() {
     companion object {
         init { System.loadLibrary("pcgame") }
         private const val PICK_RUNTIME_ARCHIVE = 1002
+        private const val PICK_RUNTIME_MANIFEST = 1003
+        private const val PICK_RUNTIME_COMPONENT = 1004
     }
+
+    private data class ManifestComponent(val id: String, val archive: String, val format: String, val sha256: String)
+    private var manifestComponents: List<ManifestComponent> = emptyList()
+    private var manifestInstallIndex = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -163,13 +171,23 @@ class MainActivity : Activity() {
             }
         }
         val install = Button(this).apply {
-            text = "Impor payload runtime"
+            text = "Impor satu payload (manual)"
             setOnClickListener {
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
                     type = "*/*"
                 }
                 startActivityForResult(intent, PICK_RUNTIME_ARCHIVE)
+            }
+        }
+        val installManifest = Button(this).apply {
+            text = "Pasang paket runtime dari manifest"
+            setOnClickListener {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/json"
+                }
+                startActivityForResult(intent, PICK_RUNTIME_MANIFEST)
             }
         }
         val pick = Button(this).apply {
@@ -289,7 +307,7 @@ class MainActivity : Activity() {
             })
             addView(device); addView(components); addView(mediatekOptimization); addView(chain)
             addView(inputReport); addView(touchControls); addView(audioTest)
-            addView(install); addView(pick); addView(pickFolder); addView(libraryButton); addView(profileButton)
+            addView(installManifest); addView(install); addView(pick); addView(pickFolder); addView(libraryButton); addView(profileButton)
             addView(createGamePrefix); addView(launchGame); addView(stopGame); addView(removeGame); addView(prefix)
             addView(linuxShell); addView(box64Smoke); addView(wineTest); addView(winePeTest); addView(output)
         }
@@ -357,11 +375,121 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun readManifest(uri: Uri): List<ManifestComponent> {
+        val json = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+            ?: error("Manifest tidak dapat dibaca.")
+        val root = JSONObject(json)
+        require(root.optInt("schema_version", -1) == 1) { "Versi schema manifest tidak didukung." }
+        require(root.optString("host_abi") == "arm64-v8a") { "Manifest bukan untuk Android ARM64." }
+        val array = root.optJSONArray("components") ?: error("Daftar komponen tidak ditemukan.")
+        val expected = mapOf(
+            "proot" to "proot-arm64-android.tar.zst",
+            "linux-rootfs" to "linux-rootfs-arm64.tar.zst",
+            "box64" to "box64-arm64.tar.zst",
+            "wine-11" to "wine-11-x86_64.tar.zst",
+            "dxvk" to "dxvk-3.2.tar.zst",
+            "vkd3d-proton" to "vkd3d-proton-3.1.tar.zst"
+        )
+        val result = ArrayList<ManifestComponent>()
+        val seen = HashSet<String>()
+        for (i in 0 until array.length()) {
+            val item = array.getJSONObject(i)
+            val id = item.optString("id").trim().lowercase()
+            val archive = item.optString("archive").trim()
+            val format = item.optString("format").trim().lowercase()
+            val sha = item.optString("sha256").trim()
+            require(expected[id] == archive) { "Komponen atau nama arsip tidak dikenal: $id / $archive" }
+            require(seen.add(id)) { "Komponen duplikat dalam manifest: $id" }
+            require(format == "tar.zst") { "Format $id tidak sesuai dengan paket resmi: $format" }
+            require(sha.matches(Regex("[0-9a-fA-F]{64}"))) { "Checksum $id tidak valid." }
+            result.add(ManifestComponent(id, archive, format, sha))
+        }
+        require(seen == expected.keys) {
+            "Manifest harus berisi tepat enam komponen: PRoot, Linux rootfs, Box64, Wine 11, DXVK, dan VKD3D-Proton."
+        }
+        return result
+    }
+
+    private fun startManifestInstall() {
+        if (manifestInstallIndex >= manifestComponents.size) {
+            output.text = "SEMUA PAYLOAD BERHASIL DIPASANG. Jalankan diagnosa runtime untuk menguji rantainya."
+            manifestComponents = emptyList()
+            manifestInstallIndex = 0
+            return
+        }
+        val component = manifestComponents[manifestInstallIndex]
+        output.text = "Pilih arsip ${manifestInstallIndex + 1}/${manifestComponents.size}: ${component.archive}"
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        startActivityForResult(intent, PICK_RUNTIME_COMPONENT)
+    }
+
+    private fun selectedDisplayName(uri: Uri): String? {
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) return cursor.getString(index)
+            }
+        }
+        return null
+    }
+
     @Deprecated("Deprecated callback retained for broad device compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (resultCode != RESULT_OK) return
+        if (resultCode != RESULT_OK) {
+            if (requestCode == PICK_RUNTIME_MANIFEST || requestCode == PICK_RUNTIME_COMPONENT) {
+                output.text = "Impor paket runtime dibatalkan."
+                manifestComponents = emptyList()
+                manifestInstallIndex = 0
+            }
+            return
+        }
         val uri = data?.data ?: return
+        if (requestCode == PICK_RUNTIME_MANIFEST) {
+            try {
+                manifestComponents = readManifest(uri)
+                manifestInstallIndex = 0
+                output.text = "Manifest valid: enam komponen ARM64 terdaftar. Pilih arsip sesuai nama yang diminta."
+                startManifestInstall()
+            } catch (e: Exception) {
+                manifestComponents = emptyList()
+                output.text = "MANIFEST DITOLAK: ${e.message ?: "format tidak valid"}"
+            }
+            return
+        }
+        if (requestCode == PICK_RUNTIME_COMPONENT) {
+            if (manifestInstallIndex !in manifestComponents.indices) {
+                output.text = "Status impor manifest tidak valid. Mulai kembali dari manifest."
+                manifestComponents = emptyList()
+                return
+            }
+            val component = manifestComponents[manifestInstallIndex]
+            val selectedName = selectedDisplayName(uri)
+            if (selectedName != component.archive) {
+                output.text = "Arsip salah. Dibutuhkan ${component.archive}, tetapi dipilih ${selectedName ?: "nama file tidak diketahui"}. Pilih ulang komponen ini."
+                startManifestInstall()
+                return
+            }
+            output.text = "Memverifikasi SHA-256 dan memasang ${component.id}..."
+            Thread {
+                val result = installer.installArchive(uri, component.id, component.sha256, component.format)
+                runOnUiThread {
+                    output.text = result.message
+                    if (result.installed) {
+                        manifestInstallIndex++
+                        startManifestInstall()
+                    } else {
+                        output.text += "\nPemasangan paket dihentikan. Komponen sebelumnya tetap terpasang; mulai ulang manifest setelah memperbaiki arsip."
+                        manifestComponents = emptyList()
+                        manifestInstallIndex = 0
+                    }
+                }
+            }.start()
+            return
+        }
         if (requestCode == PICK_RUNTIME_ARCHIVE) {
             askPayloadMetadata(uri)
             return
