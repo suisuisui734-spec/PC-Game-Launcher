@@ -56,7 +56,9 @@ class GameSessionManager(private val layout: RuntimeLayout) {
                     environment()["BOX64_DYNAREC"] = "1"
                     environment()["BOX64_DYNACACHE"] = "1"
                     environment()["BOX64_RCFILE"] = "/usr/bin/box64-runtime/box64-mediatek.box64rc"
-                    environment()["PCGAME_GRAPHICS_PROFILE"] = container?.graphics ?: profile.graphics\n                    environment()["PCGAME_RESOLUTION"] = container?.resolution ?: "1280x720"\n                    environment()["PCGAME_AUDIO_PROFILE"] = container?.audio ?: "default"
+                    environment()["PCGAME_GRAPHICS_PROFILE"] = container?.graphics ?: profile.graphics
+                    environment()["PCGAME_RESOLUTION"] = container?.resolution ?: "1280x720"
+                    environment()["PCGAME_AUDIO_PROFILE"] = container?.audio ?: "default"
                     graphics.dllOverrides?.let { environment()["WINEDLLOVERRIDES"] = it }
                     environment()["PCGAME_CONTROL_PROFILE"] = profile.controls
                 }.start()
