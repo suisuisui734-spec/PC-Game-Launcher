@@ -86,8 +86,14 @@ class DesktopSessionManager(private val layout: RuntimeLayout) {
                 environment()["BOX64_RCFILE"] = "/usr/bin/box64-runtime/box64-mediatek.box64rc"
                 environment()["BOX64_LD_LIBRARY_PATH"] = "/opt/wine/lib/box64:/opt/wine/lib/wine/x86_64-unix:/opt/wine/lib64"
             }.start()
+            if (wineDesktop?.waitFor(3, TimeUnit.SECONDS) == true) {
+                val exitCode = wineDesktop?.exitValue()
+                val detail = wineLog.takeIf { it.isFile }?.readText()?.takeLast(3000).orEmpty()
+                stop()
+                return Result(false, "Wine Explorer berhenti saat startup (exit code $exitCode).\n$detail")
+            }
             activeContainer = container.id
-            Result(true, "X11/Xvnc aktif pada 127.0.0.1:$PORT. Wine Explorer desktop dimulai.\nLog: ${wineLog.absolutePath}")
+            Result(true, "X11/Xvnc aktif pada 127.0.0.1:$PORT. Wine Explorer masih berjalan.\nLog: ${wineLog.absolutePath}")
         } catch (e: Exception) {
             stop()
             Result(false, "Gagal memulai desktop: ${e.message ?: e.javaClass.simpleName}")
