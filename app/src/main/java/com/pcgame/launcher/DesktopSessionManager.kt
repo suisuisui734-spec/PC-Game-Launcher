@@ -37,7 +37,7 @@ class DesktopSessionManager(private val layout: RuntimeLayout) {
 
         fun command(guest: String, workingDir: String = "/root"): List<String> = listOf(
             proot.absolutePath, "-0", "-r", layout.rootfs.absolutePath,
-            "-b", "/dev", "-b", "/proc", "-b", "/sys", "-b", "/tmp",
+            "-b", "/dev", "-b", "/proc", "-b", "/sys", "-b", layout.cache.absolutePath + ":/tmp",
             "-b", prefix.absolutePath + ":/pcgame-prefix",
             "-w", workingDir, guest
         )
