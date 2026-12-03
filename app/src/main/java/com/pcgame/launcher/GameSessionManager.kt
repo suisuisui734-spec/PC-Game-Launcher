@@ -30,42 +30,59 @@ class GameSessionManager(private val layout: RuntimeLayout) {
         }
         val guestGame = "/pcgame-games/" + game.id + "/" + executableRelative
         val guestWorkingDirectory = guestGame.substringBeforeLast("/", "/pcgame-games/" + game.id)
+        // Launch the selected PE executable directly. Passing it to Wine's
+        // explorer shell is unreliable for games and can open the file manager
+        // instead of creating the game process.
         val command = listOf(
             proot.absolutePath, "-0", "-r", layout.rootfs.absolutePath,
             "-b", "/dev", "-b", "/proc",
             "-b", prefix.absolutePath + ":/pcgame-prefix",
             "-b", layout.games.absolutePath + ":/pcgame-games",
             "-w", guestWorkingDirectory,
-            "/usr/bin/box64-runtime/box64", "/opt/wine/bin/wine",
-            "explorer", "/desktop=PCGame," + profile.width + "x" + profile.height, guestGame
+            "/usr/bin/box64-runtime/box64", "/opt/wine/bin/wine", guestGame
         )
         return try {
-            val process = ProcessBuilder(command).redirectErrorStream(true).apply {
-                environment()["PROOT_NO_SECCOMP"] = "1"
-                environment()["HOME"] = "/root"
-                environment()["PATH"] = "/opt/wine/bin:/usr/bin:/bin"
-                environment()["WINEPREFIX"] = "/pcgame-prefix"
-                environment()["WINEARCH"] = "win64"
-                environment()["WINEDEBUG"] = "-all"
-                environment()["BOX64_LD_LIBRARY_PATH"] = "/opt/wine/lib/box64:/opt/wine/lib/wine/x86_64-unix:/opt/wine/lib64"
-                environment()["BOX64_DYNAREC"] = "1"
-                environment()["BOX64_DYNACACHE"] = "1"
-                environment()["BOX64_RCFILE"] = "/usr/bin/box64-runtime/box64-mediatek.box64rc"
-                environment()["PCGAME_GRAPHICS_PROFILE"] = profile.graphics
-                graphics.dllOverrides?.let { environment()["WINEDLLOVERRIDES"] = it }
-                environment()["PCGAME_CONTROL_PROFILE"] = profile.controls
-            }.start()
+            val logFile = File(layout.logs, "game-${game.id}.log")
+            logFile.parentFile?.mkdirs()
+            val process = ProcessBuilder(command).redirectErrorStream(true)
+                .redirectOutput(logFile).apply {
+                    environment()["PROOT_NO_SECCOMP"] = "1"
+                    environment()["HOME"] = "/root"
+                    environment()["PATH"] = "/opt/wine/bin:/usr/bin:/bin"
+                    environment()["WINEPREFIX"] = "/pcgame-prefix"
+                    environment()["WINEARCH"] = "win64"
+                    environment()["WINEDEBUG"] = "-all"
+                    environment()["BOX64_LD_LIBRARY_PATH"] = "/opt/wine/lib/box64:/opt/wine/lib/wine/x86_64-unix:/opt/wine/lib64"
+                    environment()["BOX64_DYNAREC"] = "1"
+                    environment()["BOX64_DYNACACHE"] = "1"
+                    environment()["BOX64_RCFILE"] = "/usr/bin/box64-runtime/box64-mediatek.box64rc"
+                    environment()["PCGAME_GRAPHICS_PROFILE"] = profile.graphics
+                    graphics.dllOverrides?.let { environment()["WINEDLLOVERRIDES"] = it }
+                    environment()["PCGAME_CONTROL_PROFILE"] = profile.controls
+                }.start()
             processes[game.id] = process
             Thread {
-                try { process.inputStream.bufferedReader().use { reader -> while (reader.readLine() != null) { } } }
-                catch (_: Exception) { }
-                finally { processes.remove(game.id, process) }
-            }.apply { name = "pcgame-log-" + game.id.take(8); isDaemon = true; start() }
-            LaunchResult(true, "Proses Wine dimulai untuk " + game.name + "; desktop virtual " + profile.width + "x" + profile.height + ".")
+                try {
+                    val exitCode = process.waitFor()
+                    if (exitCode != 0) {
+                        logFile.appendText("\\nPC GAME PROCESS EXIT CODE: $exitCode\\n")
+                    }
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                } finally {
+                    processes.remove(game.id, process)
+                }
+            }.apply { name = "pcgame-watch-" + game.id.take(8); isDaemon = true; start() }
+            if (!process.isAlive) {
+                processes.remove(game.id, process)
+                val details = logFile.takeIf { it.isFile }?.readText()?.takeLast(5000).orEmpty()
+                LaunchResult(false, "Game langsung berhenti saat startup. Log: ${logFile.absolutePath}\\n$details")
+            } else {
+                LaunchResult(true, "Container ${game.name} dimulai melalui Wine 11 + Box64.\\nLog: ${logFile.absolutePath}")
+            }
         } catch (e: Exception) {
             LaunchResult(false, "Gagal memulai game: " + (e.message ?: e.javaClass.simpleName))
         }
-    }
 
 
     private data class GraphicsSetup(val ok: Boolean, val message: String, val dllOverrides: String? = null)
