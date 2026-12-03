@@ -43,6 +43,13 @@ class RuntimePayloadInstaller(private val context: Context, private val layout: 
 
     @Synchronized
     fun installArchive(uri: Uri, component: String, expectedSha256: String, format: String): Result {
+        val input = context.contentResolver.openInputStream(uri)
+            ?: return Result(false, "Tidak dapat membaca arsip.")
+        return input.use { installArchive(it, component, expectedSha256, format) }
+    }
+
+    @Synchronized
+    fun installArchive(input: java.io.InputStream, component: String, expectedSha256: String, format: String): Result {
         val target = target(component) ?: return Result(false, "ID komponen tidak diizinkan.")
         if (!expectedSha256.matches(Regex("[0-9a-fA-F]{64}")))
             return Result(false, "SHA-256 harus berisi tepat 64 karakter heksadesimal.")
@@ -70,11 +77,11 @@ class RuntimePayloadInstaller(private val context: Context, private val layout: 
             deleteTree(stage); archive.delete(); deleteTree(backup)
             val digest = MessageDigest.getInstance("SHA-256")
             var copied = 0L
-            context.contentResolver.openInputStream(uri)?.use { input ->
+            input.use { source ->
                 FileOutputStream(archive).use { output ->
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
-                        val n = input.read(buffer)
+                        val n = source.read(buffer)
                         if (n < 0) break
                         copied += n
                         if (copied > MAX_ARCHIVE_BYTES) error("Arsip melebihi batas 2 GiB.")
@@ -83,7 +90,7 @@ class RuntimePayloadInstaller(private val context: Context, private val layout: 
                     }
                     output.fd.sync()
                 }
-            } ?: error("Tidak dapat membaca arsip.")
+            }
             val actual = digest.digest().joinToString("") { "%02x".format(it) }
             if (!actual.equals(expectedSha256, ignoreCase = true))
                 error("SHA-256 tidak cocok. Arsip ditolak. Aktual: $actual")
