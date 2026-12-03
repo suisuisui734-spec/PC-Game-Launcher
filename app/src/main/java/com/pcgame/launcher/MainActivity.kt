@@ -246,13 +246,13 @@ class MainActivity : Activity() {
                         val prefixDir = File(runtime.prefixes, game.id)
                         val prefixReady = File(prefixDir, "system.reg").isFile
                         val prefixResult = if (prefixReady) null else wineRuntime.initializePrefix(game.id)
-                        runOnUiThread {
-                            if (prefixResult != null && !prefixResult.ok) {
-                                output.text = "Pembuatan prefix otomatis gagal.\n" + prefixResult.output
-                            } else {
-                                val result = sessions.launch(game, profiles.load(game.id))
-                                output.text = result.message
+                        if (prefixResult != null && !prefixResult.ok) {
+                            runOnUiThread {
+                                output.text = "Pembuatan prefix otomatis gagal.\\n" + prefixResult.output
                             }
+                        } else {
+                            val result = sessions.launch(game, profiles.load(game.id))
+                            runOnUiThread { output.text = result.message }
                         }
                     }.start()
                 }
