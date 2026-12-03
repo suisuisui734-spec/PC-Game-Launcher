@@ -42,7 +42,7 @@ class DesktopActivity : Activity() {
         }
         keyboardInput = EditText(this).apply {
             hint = "Ketik di sini untuk keyboard desktop"
-            singleLine = true
+            setSingleLine(true)
             setTextColor(Color.WHITE)
             setHintTextColor(Color.LTGRAY)
             addTextChangedListener(object : TextWatcher {
