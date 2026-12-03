@@ -213,7 +213,7 @@ class MainActivity : Activity() {
                     .setTitle("Pilih game")
                     .setItems(entries.map { it.name + if (sessions.isRunning(it.id)) " — RUNNING" else "" }.toTypedArray()) { _, which ->
                         library.select(entries[which].id)
-                        output.text = "Game terpilih: " + entries[which].name + "\\nID: " + entries[which].id
+                        output.text = "Container terpilih: " + entries[which].name + "\\nID: " + entries[which].id
                     }.show()
             }
         }
@@ -222,21 +222,21 @@ class MainActivity : Activity() {
             setOnClickListener { configureSelectedProfile() }
         }
         val createGamePrefix = Button(this).apply {
-            text = "Buat prefix untuk game terpilih"
+            text = "Buat / perbaiki container game terpilih"
             setOnClickListener {
                 val game = library.selectedGame()
                 if (game == null) output.text = "Import atau pilih game terlebih dahulu."
                 else {
-                    output.text = "Menginisialisasi prefix Wine terpisah untuk " + game.name + "..."
+                    output.text = "Membuat container Wine terpisah untuk " + game.name + "..."
                     Thread {
                         val result = wineRuntime.initializePrefix(game.id)
-                        runOnUiThread { output.text = (if (result.ok) "PREFIX SIAP" else "PREFIX GAGAL") + "\\n" + result.output }
+                        runOnUiThread { output.text = (if (result.ok) "CONTAINER SIAP" else "CONTAINER GAGAL") + "\\n" + result.output }
                     }.start()
                 }
             }
         }
         val launchGame = Button(this).apply {
-            text = "Jalankan game terpilih"
+            text = "Jalankan container / game terpilih"
             setOnClickListener {
                 val game = library.selectedGame()
                 if (game == null) output.text = "Pilih game dari library terlebih dahulu."
@@ -303,17 +303,52 @@ class MainActivity : Activity() {
             }
             addView(row1); addView(row2)
         }
+        fun sectionHeader(label: String) = TextView(this).apply {
+            text = label
+            textSize = 17f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(4, 22, 4, 8)
+        }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(20, 20, 20, 20)
+            setPadding(20, 16, 20, 24)
             addView(TextView(this@MainActivity).apply {
-                text = "PC GAME"; textSize = 24f; setPadding(4, 8, 4, 16)
+                text = "PC GAME"
+                textSize = 28f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setPadding(4, 8, 4, 4)
             })
-            addView(device); addView(components); addView(mediatekOptimization); addView(chain)
-            addView(inputReport); addView(touchControls); addView(audioTest)
-            addView(installEmbedded); addView(installManifest); addView(install); addView(pick); addView(pickFolder); addView(libraryButton); addView(profileButton)
-            addView(createGamePrefix); addView(launchGame); addView(stopGame); addView(removeGame); addView(prefix)
-            addView(linuxShell); addView(box64Smoke); addView(wineTest); addView(winePeTest); addView(output)
+            addView(TextView(this@MainActivity).apply {
+                text = "Emulator Windows ARM64 • MediaTek / Mali"
+                textSize = 13f
+                setPadding(4, 0, 4, 16)
+            })
+            addView(sectionHeader("GAME LIBRARY"))
+            addView(pickFolder)
+            addView(pick)
+            addView(libraryButton)
+            addView(profileButton)
+            addView(sectionHeader("CONTAINER & GAME"))
+            addView(createGamePrefix)
+            addView(launchGame)
+            addView(stopGame)
+            addView(removeGame)
+            addView(sectionHeader("RUNTIME BAWAAN"))
+            addView(installEmbedded)
+            addView(sectionHeader("STATUS & DIAGNOSTIK"))
+            addView(device)
+            addView(components)
+            addView(chain)
+            addView(mediatekOptimization)
+            addView(linuxShell)
+            addView(box64Smoke)
+            addView(wineTest)
+            addView(winePeTest)
+            addView(sectionHeader("INPUT & AUDIO"))
+            addView(inputReport)
+            addView(touchControls)
+            addView(audioTest)
+            addView(output)
         }
         setContentView(ScrollView(this).apply { addView(content) })
         refreshSelection()
