@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="pcgame_background">#0A0F1B</color>
+    <color name="pcgame_surface">#141D30</color>
+    <color name="pcgame_accent">#46D3BE</color>
+    <color name="pcgame_text">#EEF5FF</color>
+</resources>
