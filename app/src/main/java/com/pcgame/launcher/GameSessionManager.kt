@@ -8,7 +8,7 @@ class GameSessionManager(private val layout: RuntimeLayout) {
     data class LaunchResult(val ok: Boolean, val message: String)
     private val processes = ConcurrentHashMap<String, Process>()
 
-    fun launch(game: GameEntry, profile: GameProfile): LaunchResult {
+    fun launch(game: GameEntry, profile: GameProfile, container: PcContainer? = null): LaunchResult {
         if (processes[game.id]?.isAlive == true) return LaunchResult(false, "Game ini sudah berjalan.")
         val proot = File(layout.bin, "proot")
         if (!proot.canExecute()) return LaunchResult(false, "PRoot ARM64 belum tersedia.")
@@ -17,7 +17,7 @@ class GameSessionManager(private val layout: RuntimeLayout) {
         if (!game.executable.isFile) return LaunchResult(false, "Executable game tidak ditemukan.")
         val prefix = File(layout.prefixes, game.id)
         if (!File(prefix, "system.reg").isFile) return LaunchResult(false, "Prefix game belum dibuat.")
-        val graphics = configureGraphics(prefix, profile.graphics)
+        val graphics = configureGraphics(prefix, container?.graphics ?: profile.graphics)
         if (!graphics.ok) return LaunchResult(false, graphics.message)
         val gameRoot = File(layout.games, game.id)
         val executableRelative = try {
@@ -42,7 +42,7 @@ class GameSessionManager(private val layout: RuntimeLayout) {
             "/usr/bin/box64-runtime/box64", "/opt/wine/bin/wine", guestGame
         )
         return try {
-            val logFile = File(layout.logs, "game-${game.id}.log")
+            val logFile = File(layout.logs, "game-${container?.id ?: "legacy"}-${game.id}.log")
             logFile.parentFile?.mkdirs()
             val process = ProcessBuilder(command).redirectErrorStream(true)
                 .redirectOutput(logFile).apply {
@@ -56,7 +56,7 @@ class GameSessionManager(private val layout: RuntimeLayout) {
                     environment()["BOX64_DYNAREC"] = "1"
                     environment()["BOX64_DYNACACHE"] = "1"
                     environment()["BOX64_RCFILE"] = "/usr/bin/box64-runtime/box64-mediatek.box64rc"
-                    environment()["PCGAME_GRAPHICS_PROFILE"] = profile.graphics
+                    environment()["PCGAME_GRAPHICS_PROFILE"] = container?.graphics ?: profile.graphics\n                    environment()["PCGAME_RESOLUTION"] = container?.resolution ?: "1280x720"\n                    environment()["PCGAME_AUDIO_PROFILE"] = container?.audio ?: "default"
                     graphics.dllOverrides?.let { environment()["WINEDLLOVERRIDES"] = it }
                     environment()["PCGAME_CONTROL_PROFILE"] = profile.controls
                 }.start()
