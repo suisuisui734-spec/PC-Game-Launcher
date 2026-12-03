@@ -569,9 +569,29 @@ class MainActivity : Activity() {
                 try {
                     val game = library.importGameFolder(uri)
                     runOnUiThread {
-                        output.text = "FOLDER GAME BERHASIL DIIMPOR\\n" + game.name +
-                            "\\nExecutable launcher: game.exe\\nID: " + game.id +
-                            "\\nFile dan subfolder dipertahankan; prefix perlu dibuat sebelum launch."
+                        val executables = library.executables(game.id)
+                        if (executables.isEmpty()) {
+                            output.text = "Folder tersalin, tetapi tidak ditemukan executable .exe."
+                        } else {
+                            AlertDialog.Builder(this@MainActivity)
+                                .setTitle("Pilih executable utama")
+                                .setMessage("Pilih file .exe yang benar-benar menjalankan game. Jangan pilih setup.exe jika game sudah terpasang.")
+                                .setItems(executables.map {
+                                    it.relativeTo(File(runtime.games, game.id)).invariantSeparatorsPath
+                                }.toTypedArray()) { _, which ->
+                                    try {
+                                        val selected = library.setExecutable(game.id, executables[which])
+                                        library.select(selected.id)
+                                        output.text = "GAME SIAP DIKONFIGURASI\n" + selected.name +
+                                            "\nExecutable: " + selected.executable.name +
+                                            "\nContainer Wine per-game akan dibuat saat tombol container ditekan."
+                                    } catch (e: Exception) {
+                                        output.text = "Gagal memilih executable: " + (e.message ?: "unknown")
+                                    }
+                                }
+                                .setCancelable(false)
+                                .show()
+                        }
                     }
                 } catch (e: Exception) {
                     runOnUiThread { output.text = "IMPORT FOLDER GAGAL\\n" + (e.message ?: "Kesalahan tidak diketahui") }
