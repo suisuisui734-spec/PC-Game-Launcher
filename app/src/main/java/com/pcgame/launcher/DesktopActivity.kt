@@ -9,6 +9,11 @@ import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.inputmethod.InputMethodManager
+import android.content.Context
+import android.text.Editable
+import android.text.TextWatcher
+import android.widget.EditText
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -23,6 +28,7 @@ class DesktopActivity : Activity() {
     private lateinit var viewer: RfbViewerView
     private lateinit var status: TextView
     private var client: RfbClient? = null
+    private lateinit var keyboardInput: EditText
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,16 +40,46 @@ class DesktopActivity : Activity() {
         viewer = RfbViewerView(this) { x, y, pressed ->
             client?.sendPointer(if (pressed) 1 else 0, x, y)
         }
+        keyboardInput = EditText(this).apply {
+            hint = "Ketik di sini untuk keyboard desktop"
+            singleLine = true
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.LTGRAY)
+            addTextChangedListener(object : TextWatcher {
+                private var previousLength = 0
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {
+                    previousLength = s?.length ?: 0
+                }
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    if (count <= 0 || s == null) return
+                    for (index in start until (start + count).coerceAtMost(s.length)) {
+                        val code = s[index].code
+                        if (code in 32..126) {
+                            client?.sendKey(code, true)
+                            client?.sendKey(code, false)
+                        }
+                    }
+                }
+                override fun afterTextChanged(s: Editable?) {
+                    if ((s?.length ?: 0) > 128) s?.delete(0, (s.length - 128))
+                }
+            })
+        }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(8, 12, 20))
             addView(status, LinearLayout.LayoutParams(-1, -2))
+            addView(keyboardInput, LinearLayout.LayoutParams(-1, -2))
             addView(viewer, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(LinearLayout(this@DesktopActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 val keyboard = Button(this@DesktopActivity).apply {
                     text = "Keyboard"
-                    setOnClickListener { status.text = "Ketuk layar untuk mouse. Tombol Keyboard mengaktifkan input sistem melalui tombol perangkat." }
+                    setOnClickListener {
+                        keyboardInput.requestFocus()
+                        (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+                            .showSoftInput(keyboardInput, InputMethodManager.SHOW_IMPLICIT)
+                    }
                 }
                 val stop = Button(this@DesktopActivity).apply {
                     text = "Tutup desktop"
@@ -82,6 +118,13 @@ class DesktopActivity : Activity() {
         }
         client?.sendKey(keysym, event.action == KeyEvent.ACTION_DOWN)
         return true
+    }
+
+    @Deprecated("Deprecated callback retained for broad Android compatibility")
+    override fun onBackPressed() {
+        client?.close()
+        DesktopSessionManager(RuntimeLayout(this)).stop()
+        super.onBackPressed()
     }
 
     override fun onDestroy() {
