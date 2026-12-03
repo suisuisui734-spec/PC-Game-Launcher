@@ -352,6 +352,11 @@ class MainActivity : Activity() {
         }
         setContentView(ScrollView(this).apply { addView(content) })
         refreshSelection()
+        // The APK is self-contained: install its embedded runtime automatically
+        // on first launch instead of requiring users to discover a setup button.
+        if (!runtimeComponentsReady() && assets.list("runtime")?.contains("components.json") == true) {
+            installEmbeddedRuntime()
+        }
     }
 
     private fun makeTouchButton(label: String, keyCode: Int): Button =
@@ -453,6 +458,27 @@ class MainActivity : Activity() {
         return result
     }
 
+    private fun runtimeComponentsReady(): Boolean {
+        return File(runtime.bin, "proot").canExecute() &&
+            File(runtime.rootfs, "bin/sh").isFile &&
+            File(runtime.rootfs, "usr/bin/box64-runtime/box64").isFile &&
+            File(runtime.rootfs, "opt/wine/bin/wine").isFile &&
+            File(runtime.runtimes, "dxvk/x64/d3d11.dll").isFile &&
+            File(runtime.runtimes, "dxvk/x64/dxgi.dll").isFile &&
+            File(runtime.runtimes, "vkd3d-proton/x64/d3d12.dll").isFile
+    }
+
+    private fun embeddedComponentReady(id: String): Boolean = when (id) {
+        "proot" -> File(runtime.bin, "proot").canExecute()
+        "linux-rootfs" -> File(runtime.rootfs, "bin/sh").isFile && File(runtime.rootfs, "etc/os-release").isFile
+        "box64" -> File(runtime.rootfs, "usr/bin/box64-runtime/box64").isFile
+        "wine-11" -> File(runtime.rootfs, "opt/wine/bin/wine").isFile
+        "dxvk" -> File(runtime.runtimes, "dxvk/x64/d3d11.dll").isFile &&
+            File(runtime.runtimes, "dxvk/x64/dxgi.dll").isFile
+        "vkd3d-proton" -> File(runtime.runtimes, "vkd3d-proton/x64/d3d12.dll").isFile
+        else -> false
+    }
+
     private fun installEmbeddedRuntime() {
         output.text = "Memeriksa enam payload runtime yang tertanam di APK..."
         Thread {
@@ -463,14 +489,22 @@ class MainActivity : Activity() {
                 components.forEach { component ->
                     check(component.archive in names) { "Payload tertanam tidak lengkap: ${component.archive}" }
                 }
+                var installedCount = 0
                 for ((index, component) in components.withIndex()) {
+                    if (embeddedComponentReady(component.id)) continue
                     runOnUiThread { output.text = "Memasang runtime bawaan APK ${index + 1}/${components.size}: ${component.id}..." }
                     val result = assets.open("runtime/${component.archive}").use { input ->
                         installer.installArchive(input, component.id, component.sha256, component.format)
                     }
                     if (!result.installed) error("${component.id}: ${result.message}")
+                    installedCount++
                 }
-                runOnUiThread { output.text = "ENAM KOMPONEN RUNTIME BERHASIL DIPASANG. Jalankan diagnosa PRoot, Box64, dan Wine 11." }
+                check(runtimeComponentsReady()) { "Pemeriksaan akhir runtime belum lengkap." }
+                runOnUiThread {
+                    output.text = if (installedCount == 0)
+                        "RUNTIME SUDAH TERPASANG DAN LULUS PEMERIKSAAN FILE."
+                    else "ENAM KOMPONEN RUNTIME SIAP. PRoot, Box64, Wine 11, DXVK, dan VKD3D terdeteksi."
+                }
             } catch (e: Exception) {
                 runOnUiThread { output.text = "PEMASANGAN RUNTIME BAWAAN APK GAGAL: ${e.message ?: e.javaClass.simpleName}" }
             }
