@@ -46,6 +46,9 @@ jobs:
           test -s runtime-payloads/components.json
           test -s runtime-payloads/SHA256SUMS
           (cd runtime-payloads && sha256sum -c SHA256SUMS)
+          tar --zstd -tf runtime-payloads/linux-rootfs-arm64.tar.zst | grep -qx 'usr/bin/Xtigervnc'
+          tar --zstd -tf runtime-payloads/linux-rootfs-arm64.tar.zst | grep -qx 'usr/bin/openbox'
+          tar --zstd -tf runtime-payloads/linux-rootfs-arm64.tar.zst | grep -qx 'usr/bin/xterm'
           python3 - <<'PY'
           import hashlib, json, os
           root = "runtime-payloads"
