@@ -147,6 +147,9 @@ jobs:
             apt-get clean
             rm -rf /var/lib/apt/lists/*
           '
+          test -x rootfs/usr/bin/Xtigervnc
+          test -x rootfs/usr/bin/openbox
+          test -x rootfs/usr/bin/xterm
           sudo mkdir -p rootfs/root rootfs/tmp
           sudo chmod 755 rootfs/root
           sudo chmod 1777 rootfs/tmp
