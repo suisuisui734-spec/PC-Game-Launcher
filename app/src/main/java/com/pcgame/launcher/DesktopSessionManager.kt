@@ -35,12 +35,12 @@ class DesktopSessionManager(private val layout: RuntimeLayout) {
         if (!openbox.isFile) return Result(false, "Openbox belum tersedia di Linux rootfs.")
         if (!File(prefix, "system.reg").isFile) return Result(false, "Prefix container belum diinisialisasi.")
 
-        fun command(guest: String, workingDir: String = "/root"): List<String> = listOf(
+        fun command(vararg guest: String): List<String> = listOf(
             proot.absolutePath, "-0", "-r", layout.rootfs.absolutePath,
             "-b", "/dev", "-b", "/proc", "-b", "/sys", "-b", layout.cache.absolutePath + ":/tmp",
             "-b", prefix.absolutePath + ":/pcgame-prefix",
-            "-w", workingDir, guest
-        )
+            "-w", "/root"
+        ) + guest.toList()
         return try {
             val xLog = File(layout.logs, "xvnc-${container.id}.log")
             xLog.parentFile?.mkdirs()
