@@ -245,7 +245,12 @@ jobs:
           done | grep '^/' | sort -u > wine-dependencies.txt
           while IFS= read -r dep; do
             if [ -f "$dep" ]; then
-              cp -L "$dep" "$WINE_ROOT/lib/box64/$(basename "$dep")"
+              dest="$WINE_ROOT/lib/box64/$(basename "$dep")"
+              # The dependency scan can include the loader already copied above.
+              # Skip identical source/destination paths instead of failing cp.
+              if [ "$(realpath "$dep")" != "$(realpath -m "$dest")" ]; then
+                cp -L "$dep" "$dest"
+              fi
             fi
           done < wine-dependencies.txt
           test -f "$WINE_ROOT/lib/box64/ld-linux-x86-64.so.2"
