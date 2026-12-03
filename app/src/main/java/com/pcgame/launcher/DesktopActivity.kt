@@ -31,7 +31,9 @@ class DesktopActivity : Activity() {
             setTextColor(Color.WHITE)
             setPadding(12, 8, 12, 8)
         }
-        viewer = RfbViewerView(this)
+        viewer = RfbViewerView(this) { x, y, pressed ->
+            client?.sendPointer(if (pressed) 1 else 0, x, y)
+        }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(8, 12, 20))
@@ -88,10 +90,30 @@ class DesktopActivity : Activity() {
     }
 }
 
-private class RfbViewerView(activity: Activity) : View(activity) {
+private class RfbViewerView(activity: Activity, private val pointer: (Int, Int, Boolean) -> Unit) : View(activity) {
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     @Volatile private var frame: Bitmap? = null
     fun setFrame(bitmap: Bitmap) { frame = bitmap; invalidate() }
+    private var imageLeft = 0f
+    private var imageTop = 0f
+    private var imageScale = 1f
+    private var pressed = false
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val image = frame ?: return true
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val x = ((event.x - imageLeft) / imageScale).toInt().coerceIn(0, image.width - 1)
+                val y = ((event.y - imageTop) / imageScale).toInt().coerceIn(0, image.height - 1)
+                val down = event.actionMasked != MotionEvent.ACTION_UP && event.actionMasked != MotionEvent.ACTION_CANCEL
+                pointer(x, y, down)
+                pressed = down
+                return true
+            }
+        }
+        return true
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         canvas.drawColor(Color.rgb(16, 21, 32))
@@ -101,6 +123,7 @@ private class RfbViewerView(activity: Activity) : View(activity) {
         val h = image.height * scale
         val left = (width - w) / 2f
         val top = (height - h) / 2f
+        imageLeft = left; imageTop = top; imageScale = scale
         canvas.drawBitmap(image, null, android.graphics.RectF(left, top, left + w, top + h), paint)
     }
 }
