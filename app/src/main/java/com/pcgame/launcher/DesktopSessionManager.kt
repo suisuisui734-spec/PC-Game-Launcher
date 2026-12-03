@@ -29,6 +29,7 @@ class DesktopSessionManager(private val layout: RuntimeLayout) {
         val xserver = File(layout.rootfs, "usr/bin/Xtigervnc")
         val openbox = File(layout.rootfs, "usr/bin/openbox")
         val prefix = File(layout.prefixes, container.id)
+        val shm = File(layout.cache, "shm").apply { mkdirs() }
         if (!proot.canExecute()) return Result(false, "PRoot ARM64 belum tersedia.")
         if (!box64.isFile || !wine.isFile) return Result(false, "Box64 atau Wine 11 belum tersedia.")
         if (!xserver.isFile) return Result(false, "Xvnc belum tersedia. Pasang ulang payload Linux rootfs PC Game yang menyertakan TigerVNC.")
@@ -39,6 +40,8 @@ class DesktopSessionManager(private val layout: RuntimeLayout) {
             proot.absolutePath, "-0", "-r", layout.rootfs.absolutePath,
             "-b", "/dev", "-b", "/proc", "-b", "/sys", "-b", layout.cache.absolutePath + ":/tmp",
             "-b", prefix.absolutePath + ":/pcgame-prefix",
+            "-b", layout.games.absolutePath + ":/pcgame-games",
+            "-b", shm.absolutePath + ":/dev/shm",
             "-w", "/root"
         ) + guest.toList()
         return try {
