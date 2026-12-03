@@ -4,9 +4,19 @@ The Android app accepts local runtime archives in these formats: `ZIP`, `.tar.xz
 
 ## Import flow
 
-1. Obtain the component archive and its SHA-256 from the trusted artifact or release channel.
-2. In the app, choose **Impor payload runtime**, select the archive, and enter its format, allowlisted component ID, and 64-character SHA-256.
-3. The installer copies the archive to app-private staging while calculating SHA-256. Extraction is refused if the digest does not match.
+### Manifest-driven six-component installation
+
+1. Download the `pcgame-runtime-payloads` artifact produced by the runtime workflow and extract it on the device. Keep `components.json` beside all six `.tar.zst` archives.
+2. In PC Game, choose **Pasang paket runtime dari manifest** and select `components.json`.
+3. The app validates schema version, ARM64 host ABI, the exact six allowlisted component IDs, expected archive filenames, `tar.zst` format, and each 64-character SHA-256.
+4. The app requests the six archives one by one in dependency order. Select the exact filename displayed by the app; a mismatched filename is rejected before installation.
+5. Each archive is copied to app-private staging while calculating SHA-256. Extraction is refused if the digest does not match. Installation stops on the first failure; already installed earlier components remain installed.
+
+### Manual single-component installation
+
+Choose **Impor satu payload (manual)**, then enter the component ID, archive format, and SHA-256 from the trusted artifact/build channel. This path remains available for repairing or updating one component.
+
+The manifest contains checksums but is not a publisher signature. Obtain the manifest and payloads from the intended repository workflow/artifact channel.
 4. Archive paths are checked against absolute paths, traversal segments, backslashes, drive prefixes, duplicate names, and canonical-path escape.
 5. ZIP extraction writes regular files only. TAR extraction preserves regular files, directories, symbolic links, and hard links within the staged guest filesystem. Absolute Linux symlink targets are rewritten relative to the staging root. Device nodes and FIFOs are skipped; unsupported entry types are rejected.
 6. Limits are 2 GiB compressed input, 4 GiB expanded data, 1 GiB per file, and 50,000 entries.
