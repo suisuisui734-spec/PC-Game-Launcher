@@ -36,6 +36,7 @@ class GameSessionManager(private val layout: RuntimeLayout) {
         val command = listOf(
             proot.absolutePath, "-0", "-r", layout.rootfs.absolutePath,
             "-b", "/dev", "-b", "/proc",
+            "-b", layout.cache.absolutePath + ":/tmp",
             "-b", prefix.absolutePath + ":/pcgame-prefix",
             "-b", layout.games.absolutePath + ":/pcgame-games",
             "-w", guestWorkingDirectory,
@@ -50,6 +51,7 @@ class GameSessionManager(private val layout: RuntimeLayout) {
                     environment()["HOME"] = "/root"
                     environment()["PATH"] = "/opt/wine/bin:/usr/bin:/bin"
                     environment()["WINEPREFIX"] = "/pcgame-prefix"
+                    if (File(layout.cache, ".X11-unix/X1").exists()) environment()["DISPLAY"] = ":1"
                     environment()["WINEARCH"] = "win64"
                     environment()["WINEDEBUG"] = "-all"
                     environment()["BOX64_LD_LIBRARY_PATH"] = "/opt/wine/lib/box64:/opt/wine/lib/wine/x86_64-unix:/opt/wine/lib64"
