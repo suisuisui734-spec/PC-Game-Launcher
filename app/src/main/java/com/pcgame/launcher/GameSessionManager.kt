@@ -35,8 +35,9 @@ class GameSessionManager(private val layout: RuntimeLayout) {
         // instead of creating the game process.
         val command = listOf(
             proot.absolutePath, "-0", "-r", layout.rootfs.absolutePath,
-            "-b", "/dev", "-b", "/proc",
+            "-b", "/dev", "-b", "/proc", "-b", "/sys",
             "-b", layout.cache.absolutePath + ":/tmp",
+            "-b", File(layout.cache, "shm").apply { mkdirs() }.absolutePath + ":/dev/shm",
             "-b", prefix.absolutePath + ":/pcgame-prefix",
             "-b", layout.games.absolutePath + ":/pcgame-games",
             "-w", guestWorkingDirectory,
