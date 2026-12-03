@@ -35,6 +35,7 @@ class MainActivity : Activity() {
     private val audioOutput = AudioOutput()
     private lateinit var profiles: GameProfiles
     private lateinit var sessions: GameSessionManager
+    private lateinit var desktopSessions: DesktopSessionManager
     private lateinit var containers: ContainerStore
 
     companion object {
@@ -57,6 +58,7 @@ class MainActivity : Activity() {
         wineRuntime = WineRuntime(runtime)
         profiles = GameProfiles(this)
         sessions = GameSessionManager(runtime)
+        desktopSessions = DesktopSessionManager(runtime)
         inputRouter = InputRouter { type, code, value, x, y ->
             nativeSubmitInput(type, code, value, x, y)
         }
@@ -303,6 +305,29 @@ class MainActivity : Activity() {
                 }
             }
         }
+        val startDesktop = Button(this).apply {
+            text = "Buka desktop Windows (X11 / VNC)"
+            setOnClickListener {
+                val container = containers.selected()
+                if (container == null) {
+                    output.text = "Buat atau pilih container terlebih dahulu."
+                } else {
+                    output.text = "Menyiapkan prefix dan server desktop X11..."
+                    Thread {
+                        val prefix = wineRuntime.initializePrefix(container.id)
+                        if (!prefix.ok) {
+                            runOnUiThread { output.text = "PREFIX DESKTOP GAGAL\\n" + prefix.output }
+                        } else {
+                            val result = desktopSessions.start(container)
+                            runOnUiThread {
+                                output.text = result.message
+                                if (result.ok) startActivity(Intent(this@MainActivity, DesktopActivity::class.java))
+                            }
+                        }
+                    }.start()
+                }
+            }
+        }
         val stopGame = Button(this).apply {
             text = "Hentikan game terpilih"
             setOnClickListener {
@@ -381,7 +406,7 @@ class MainActivity : Activity() {
             button.stateListAnimator = null
         }
         val allActions = listOf(
-            pickFolder, pick, libraryButton, profileButton, containerManagerButton, createGamePrefix, launchGame,
+            pickFolder, pick, libraryButton, profileButton, containerManagerButton, createGamePrefix, launchGame, startDesktop,
             stopGame, removeGame, installEmbedded, device, components, chain,
             mediatekOptimization, linuxShell, box64Smoke, wineTest, winePeTest,
             inputReport, audioTest
@@ -447,6 +472,7 @@ class MainActivity : Activity() {
                 addView(containerManagerButton)
                 addView(createGamePrefix)
                 addView(launchGame)
+                addView(startDesktop)
                 addView(stopGame)
                 addView(removeGame)
             })
@@ -525,6 +551,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         sessions.stopAll()
+        if (isFinishing) desktopSessions.stop()
         audioOutput.stop()
         super.onDestroy()
     }
