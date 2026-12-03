@@ -482,7 +482,7 @@ class MainActivity : Activity() {
                         manifestInstallIndex++
                         startManifestInstall()
                     } else {
-                        output.text += "\nPemasangan paket dihentikan. Komponen sebelumnya tetap terpasang; mulai ulang manifest setelah memperbaiki arsip."
+                        output.text = output.text.toString() + "\nPemasangan paket dihentikan. Komponen sebelumnya tetap terpasang; mulai ulang manifest setelah memperbaiki arsip."
                         manifestComponents = emptyList()
                         manifestInstallIndex = 0
                     }
