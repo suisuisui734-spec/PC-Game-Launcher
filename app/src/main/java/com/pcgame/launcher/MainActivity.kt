@@ -35,6 +35,7 @@ class MainActivity : Activity() {
     private val audioOutput = AudioOutput()
     private lateinit var profiles: GameProfiles
     private lateinit var sessions: GameSessionManager
+    private lateinit var containers: ContainerStore
 
     companion object {
         init { System.loadLibrary("pcgame") }
@@ -63,6 +64,7 @@ class MainActivity : Activity() {
             runtime.prepare()
             "Direktori PRoot, Linux rootfs, runtime, prefix, game, cache dan staging siap."
         } catch (e: Exception) { "Gagal menyiapkan direktori: " + e.message }
+        containers = ContainerStore(this, runtime)
 
         output = TextView(this).apply {
             text = "PC Game Launcher\nMediaTek compatibility foundation\n\n" + status
@@ -221,15 +223,56 @@ class MainActivity : Activity() {
             text = "Profil game: resolusi / grafis / kontrol"
             setOnClickListener { configureSelectedProfile() }
         }
+        val containerManagerButton = Button(this).apply {
+            text = "Kelola container Windows"
+            setOnClickListener {
+                val currentName = containers.selected()?.name ?: "Belum dipilih"
+                val actions = arrayOf("Buat container baru", "Pilih container aktif", "Pengaturan grafis container")
+                AlertDialog.Builder(this@MainActivity).setTitle("Container Windows • " + currentName)
+                    .setItems(actions) { _, which ->
+                        when (which) {
+                            0 -> {
+                                val nameInput = EditText(this@MainActivity).apply { hint = "Nama container"; setSingleLine(true) }
+                                AlertDialog.Builder(this@MainActivity).setTitle("Container baru").setView(nameInput)
+                                    .setNegativeButton("Batal", null).setPositiveButton("Buat") { _, _ ->
+                                        val item = containers.create(nameInput.text.toString())
+                                        output.text = "Container " + item.name + " dibuat. Prefix Wine dibuat saat disiapkan."
+                                    }.show()
+                            }
+                            1 -> {
+                                val items = containers.all()
+                                AlertDialog.Builder(this@MainActivity).setTitle("Pilih container")
+                                    .setItems(items.map { it.name + if (it.id == containers.selected()?.id) " • AKTIF" else "" }.toTypedArray()) { _, index ->
+                                        val item = containers.select(items[index].id)
+                                        output.text = "Container aktif: " + item.name + "\nSatu container dapat menjalankan banyak game."
+                                    }.show()
+                            }
+                            2 -> {
+                                val current = containers.selected() ?: return@setItems
+                                val graphics = arrayOf("Auto", "DXVK", "VKD3D-Proton", "DXVK + VKD3D", "WineD3D")
+                                val values = arrayOf("auto", "dxvk", "vkd3d", "dxvk-vkd3d", "wined3d")
+                                AlertDialog.Builder(this@MainActivity).setTitle("Grafis • " + current.name)
+                                    .setItems(graphics) { _, index ->
+                                        val updated = containers.update(current.copy(graphics = values[index]))
+                                        output.text = "Pengaturan " + updated.name + " disimpan. Grafis: " + updated.graphics
+                                    }.show()
+                            }
+                        }
+                    }.setNegativeButton("Tutup", null).show()
+            }
+        }
+
         val createGamePrefix = Button(this).apply {
-            text = "Buat / perbaiki container game terpilih"
+            text = "Siapkan prefix container aktif"
             setOnClickListener {
                 val game = library.selectedGame()
                 if (game == null) output.text = "Import atau pilih game terlebih dahulu."
                 else {
-                    output.text = "Membuat container Wine terpisah untuk " + game.name + "..."
+                    val container = containers.selected()
+                    if (container == null) { output.text = "Buat container terlebih dahulu."; return@setOnClickListener }
+                    output.text = "Menyiapkan Wine prefix " + container.name + "..."
                     Thread {
-                        val result = wineRuntime.initializePrefix(game.id)
+                        val result = wineRuntime.initializePrefix(container.id)
                         runOnUiThread { output.text = (if (result.ok) "CONTAINER SIAP" else "CONTAINER GAGAL") + "\n" + result.output }
                     }.start()
                 }
@@ -243,15 +286,17 @@ class MainActivity : Activity() {
                 else {
                     output.text = "Memeriksa prefix game..."
                     Thread {
-                        val prefixDir = File(runtime.prefixes, game.id)
+                        val container = containers.selected()
+                        if (container == null) { runOnUiThread { output.text = "Buat container terlebih dahulu." }; return@Thread }
+                        val prefixDir = File(runtime.prefixes, container.id)
                         val prefixReady = File(prefixDir, "system.reg").isFile
-                        val prefixResult = if (prefixReady) null else wineRuntime.initializePrefix(game.id)
+                        val prefixResult = if (prefixReady) null else wineRuntime.initializePrefix(container.id)
                         if (prefixResult != null && !prefixResult.ok) {
                             runOnUiThread {
                                 output.text = "Pembuatan prefix otomatis gagal.\\n" + prefixResult.output
                             }
                         } else {
-                            val result = sessions.launch(game, profiles.load(game.id))
+                            val result = sessions.launch(game, profiles.load(game.id), container)
                             runOnUiThread { output.text = result.message }
                         }
                     }.start()
@@ -336,7 +381,7 @@ class MainActivity : Activity() {
             button.stateListAnimator = null
         }
         val allActions = listOf(
-            pickFolder, pick, libraryButton, profileButton, createGamePrefix, launchGame,
+            pickFolder, pick, libraryButton, profileButton, containerManagerButton, createGamePrefix, launchGame,
             stopGame, removeGame, installEmbedded, device, components, chain,
             mediatekOptimization, linuxShell, box64Smoke, wineTest, winePeTest,
             inputReport, audioTest
@@ -393,12 +438,13 @@ class MainActivity : Activity() {
             addView(sectionHeader("CONTAINER & SESSION"))
             addView(card().apply {
                 addView(TextView(this@MainActivity).apply {
-                    text = "Container per game"
+                    text = "Container Windows • multi-game"
                     textSize = 17f
                     setTextColor(android.graphics.Color.WHITE)
                     setTypeface(null, android.graphics.Typeface.BOLD)
                     setPadding(2, 0, 2, 10)
                 })
+                addView(containerManagerButton)
                 addView(createGamePrefix)
                 addView(launchGame)
                 addView(stopGame)
