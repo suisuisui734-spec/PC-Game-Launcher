@@ -83,7 +83,7 @@ class GameSessionManager(private val layout: RuntimeLayout) {
         } catch (e: Exception) {
             LaunchResult(false, "Gagal memulai game: " + (e.message ?: e.javaClass.simpleName))
         }
-
+    }
 
     private data class GraphicsSetup(val ok: Boolean, val message: String, val dllOverrides: String? = null)
 
