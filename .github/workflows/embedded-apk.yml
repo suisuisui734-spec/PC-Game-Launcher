@@ -37,7 +37,7 @@ jobs:
         with:
           name: pcgame-runtime-payloads
           path: runtime-payloads
-          run-id: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.runtime_run_id }}
+          run-id: ${{ github.event.workflow_run.id || inputs.runtime_run_id || '47005495801' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Verify and embed all six runtime payloads
         shell: bash
