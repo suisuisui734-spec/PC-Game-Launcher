@@ -98,8 +98,15 @@ jobs:
       - name: Install Android SDK components
         run: |
           set -euo pipefail
-          yes | sdkmanager --licenses >/dev/null
-          sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+          for attempt in 1 2 3; do
+            echo "Android SDK installation attempt ${attempt}/3"
+            if sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"; then break; fi
+            if [[ "${attempt}" -eq 3 ]]; then exit 1; fi
+            rm -rf "${ANDROID_SDK_ROOT}/ndk/27.2.12479018"
+            sleep $((attempt * 10))
+          done
+          test -d "${ANDROID_SDK_ROOT}/ndk/27.2.12479018"
+          test -d "${ANDROID_SDK_ROOT}/platforms/android-35"
       - name: Build APK containing all runtime components
         run: gradle --no-daemon :app:assembleDebug
       - name: Audit bundled APK
