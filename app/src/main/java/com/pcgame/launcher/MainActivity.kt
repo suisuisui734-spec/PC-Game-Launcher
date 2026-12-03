@@ -190,6 +190,10 @@ class MainActivity : Activity() {
                 startActivityForResult(intent, PICK_RUNTIME_MANIFEST)
             }
         }
+        val installEmbedded = Button(this).apply {
+            text = "Pasang runtime bawaan APK"
+            setOnClickListener { installEmbeddedRuntime() }
+        }
         val pick = Button(this).apply {
             text = "Import game PC (.exe)"
             setOnClickListener { startActivityForResult(GameLibrary.pickerIntent(), GameLibrary.PICK_GAME_REQUEST) }
@@ -307,7 +311,7 @@ class MainActivity : Activity() {
             })
             addView(device); addView(components); addView(mediatekOptimization); addView(chain)
             addView(inputReport); addView(touchControls); addView(audioTest)
-            addView(installManifest); addView(install); addView(pick); addView(pickFolder); addView(libraryButton); addView(profileButton)
+            addView(installEmbedded); addView(installManifest); addView(install); addView(pick); addView(pickFolder); addView(libraryButton); addView(profileButton)
             addView(createGamePrefix); addView(launchGame); addView(stopGame); addView(removeGame); addView(prefix)
             addView(linuxShell); addView(box64Smoke); addView(wineTest); addView(winePeTest); addView(output)
         }
@@ -378,6 +382,10 @@ class MainActivity : Activity() {
     private fun readManifest(uri: Uri): List<ManifestComponent> {
         val json = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
             ?: error("Manifest tidak dapat dibaca.")
+        return readManifestText(json)
+    }
+
+    private fun readManifestText(json: String): List<ManifestComponent> {
         val root = JSONObject(json)
         require(root.optInt("schema_version", -1) == 1) { "Versi schema manifest tidak didukung." }
         require(root.optString("host_abi") == "arm64-v8a") { "Manifest bukan untuk Android ARM64." }
@@ -408,6 +416,30 @@ class MainActivity : Activity() {
             "Manifest harus berisi tepat enam komponen: PRoot, Linux rootfs, Box64, Wine 11, DXVK, dan VKD3D-Proton."
         }
         return result
+    }
+
+    private fun installEmbeddedRuntime() {
+        output.text = "Memeriksa enam payload runtime yang tertanam di APK..."
+        Thread {
+            try {
+                val manifestJson = assets.open("runtime/components.json").bufferedReader().use { it.readText() }
+                val components = readManifestText(manifestJson)
+                val names = assets.list("runtime")?.toSet() ?: emptySet()
+                components.forEach { component ->
+                    check(component.archive in names) { "Payload tertanam tidak lengkap: ${component.archive}" }
+                }
+                for ((index, component) in components.withIndex()) {
+                    runOnUiThread { output.text = "Memasang runtime bawaan APK ${index + 1}/${components.size}: ${component.id}..." }
+                    val result = assets.open("runtime/${component.archive}").use { input ->
+                        installer.installArchive(input, component.id, component.sha256, component.format)
+                    }
+                    if (!result.installed) error("${component.id}: ${result.message}")
+                }
+                runOnUiThread { output.text = "ENAM KOMPONEN RUNTIME BERHASIL DIPASANG. Jalankan diagnosa PRoot, Box64, dan Wine 11." }
+            } catch (e: Exception) {
+                runOnUiThread { output.text = "PEMASANGAN RUNTIME BAWAAN APK GAGAL: ${e.message ?: e.javaClass.simpleName}" }
+            }
+        }.start()
     }
 
     private fun startManifestInstall() {
