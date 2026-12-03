@@ -195,7 +195,7 @@ class MainActivity : Activity() {
             setOnClickListener { installEmbeddedRuntime() }
         }
         val pick = Button(this).apply {
-            text = "Import game PC (.exe)"
+            text = "Import satu .exe (portable)"
             setOnClickListener { startActivityForResult(GameLibrary.pickerIntent(), GameLibrary.PICK_GAME_REQUEST) }
         }
         val pickFolder = Button(this).apply {
@@ -377,7 +377,13 @@ class MainActivity : Activity() {
                     textSize = 17f
                     setTextColor(android.graphics.Color.WHITE)
                     setTypeface(null, android.graphics.Typeface.BOLD)
-                    setPadding(2, 0, 2, 10)
+                    setPadding(2, 0, 2, 4)
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = "Gunakan impor folder lengkap agar data game, DLL, dan file pendukung ikut tersalin. Impor .exe tunggal hanya cocok untuk aplikasi portable."
+                    textSize = 12f
+                    setTextColor(android.graphics.Color.rgb(150, 169, 194))
+                    setPadding(2, 0, 2, 12)
                 })
                 addView(pickFolder)
                 addView(pick)
