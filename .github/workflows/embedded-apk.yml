@@ -1,0 +1,128 @@
+name: Build PC Game APK with embedded runtime
+
+on:
+  workflow_run:
+    workflows: ["Build PC Game runtime payloads"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      runtime_run_id:
+        description: "Successful runtime-payloads workflow run ID"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: pcgame-embedded-apk
+  cancel-in-progress: false
+
+jobs:
+  build-embedded-apk:
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+      github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+      - name: Download successful runtime payload artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: pcgame-runtime-payloads
+          path: runtime-payloads
+          run-id: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.runtime_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify and embed all six runtime payloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s runtime-payloads/components.json
+          test -s runtime-payloads/SHA256SUMS
+          (cd runtime-payloads && sha256sum -c SHA256SUMS)
+          python3 - <<'PY'
+          import hashlib, json, os
+          root = "runtime-payloads"
+          manifest = json.load(open(os.path.join(root, "components.json")))
+          expected = {
+            "proot": "proot-arm64-android.tar.zst",
+            "linux-rootfs": "linux-rootfs-arm64.tar.zst",
+            "box64": "box64-arm64.tar.zst",
+            "wine-11": "wine-11-x86_64.tar.zst",
+            "dxvk": "dxvk-3.2.tar.zst",
+            "vkd3d-proton": "vkd3d-proton-3.1.tar.zst",
+          }
+          assert manifest.get("schema_version") == 1
+          assert manifest.get("host_abi") == "arm64-v8a"
+          entries = {x["id"]: x for x in manifest.get("components", [])}
+          assert set(entries) == set(expected)
+          for cid, filename in expected.items():
+            item = entries[cid]
+            assert item["archive"] == filename and item["format"] == "tar.zst"
+            path = os.path.join(root, filename)
+            assert os.path.isfile(path) and os.path.getsize(path) > 0
+            h = hashlib.sha256()
+            with open(path, "rb") as f:
+              for block in iter(lambda: f.read(1024 * 1024), b""):
+                h.update(block)
+            assert h.hexdigest() == item["sha256"], "Manifest checksum mismatch: " + cid
+          dest = "app/src/main/assets/runtime"
+          os.makedirs(dest, exist_ok=True)
+          for filename in ["components.json", *expected.values()]:
+            src = os.path.join(root, filename)
+            with open(src, "rb") as r, open(os.path.join(dest, filename), "wb") as w:
+              while True:
+                block = r.read(1024 * 1024)
+                if not block: break
+                w.write(block)
+          print("Verified and embedded all six runtime payloads.")
+          PY
+          du -sh app/src/main/assets/runtime
+      - name: Set up Java and Gradle
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+      - name: Install Android SDK components
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Build APK containing all runtime components
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Audit bundled APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -t "$APK"
+          "$ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          unzip -l "$APK" | grep -q 'assets/runtime/components.json'
+          for file in proot-arm64-android.tar.zst linux-rootfs-arm64.tar.zst box64-arm64.tar.zst wine-11-x86_64.tar.zst dxvk-3.2.tar.zst vkd3d-proton-3.1.tar.zst; do
+            unzip -l "$APK" | grep -q "assets/runtime/$file"
+          done
+          mkdir -p dist
+          cp "$APK" dist/PC-Game-MediaTek-ARM64-Embedded.apk
+          (cd dist && sha256sum PC-Game-MediaTek-ARM64-Embedded.apk > PC-Game-MediaTek-ARM64-Embedded.apk.sha256)
+          {
+            echo "APK_KIND=debug-signed-sideload-candidate"
+            echo "RUNTIME_PAYLOADS=all-six-embedded-and-manifest-checksummed"
+            echo "DEVICE_TEST=not-performed"
+          } > dist/BUILD_STATUS.txt
+          ls -lh dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pc-game-mediatek-embedded-apk
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
